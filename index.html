@@ -302,7 +302,7 @@ const ALLW=Object.values(WL).flatMap(l=>l.w),SN=Object.values(SL).reduce((n,l)=>
 /* ---------- state ---------- */
 let st={tab:'start',li:12,flash:'Ma',wl:1,wi:0,shown:false,sl:1,si:0,sshown:false,story:0,qt:'bild',ql:1,q:null,stars:0,seen:[],read:[],sread:[],ans:{},help:true,mast:{},prac:[],speech:{rate:'slow',voice:''},path:{cur:0,done:{}},les:null,log:{},flu:[],mins:0,school:[],schoolSync:true,schoolSeen:[],slog:[],name:'',unlock:false,srs:{},pchk:{},schoolPat:[],vloc:false};
 const DEF=JSON.parse(JSON.stringify(st));
-const APPV='2026-12-19';/* app build: before a new build first touches the saved progress, a copy is kept (parent page: restore) */
+const APPV='2026-12-20';/* app build: before a new build first touches the saved progress, a copy is kept (parent page: restore) */
 try{const raw=localStorage.getItem('lesenV2'),s=JSON.parse(raw||'null');if(s){Object.assign(st,s);if(s.app!==APPV){try{localStorage.setItem('lesenV2_bak',raw);localStorage.setItem('lesenV2_bakd',JSON.stringify({d:new Date().toISOString(),from:s.app||'2026-12-early'}))}catch(e){}}}else st.stars=+localStorage.getItem('lesenStars')||0}catch(e){}
 st.app=APPV;
 let STORE=true;try{localStorage.setItem('lesenT','1');localStorage.removeItem('lesenT')}catch(e){STORE=false}
@@ -348,7 +348,7 @@ const mark=(arr,k)=>{if(!st[arr].includes(k)){st[arr].push(k);save()}};
 const praise=()=>PRAISE[rnd(PRAISE.length)];
 const chips=(items,cur,attr)=>`<div class="chips">${items.map(([k,l])=>`<button data-${attr}="${k}" aria-pressed="${k==cur}">${l}</button>`).join('')}</div>`;
 const sure=w=>(st.mast[w]||0)>=2;
-const wlist=()=>{const x=SX(),f=a=>x?a.filter(w=>!IRR.has(w[0])&&okW(w[0],x)):a;return st.wl=='m'?MYW():st.wl=='p'?f(st.prac.map(w=>BANK.find(y=>y[0]==w)).filter(Boolean)):f((WL[st.wl]||WL[1]).w)};
+const wlist=()=>{const x=SX(),f=a=>x?a.filter(w=>!IRR.has(w[0])&&okW(w[0],x)):a;return st.wl=='m'?MYW():st.wl=='p'?st.prac.map(w=>WBX(w)).filter(w=>w&&(isBW(w[0])||f([w]).length)):f((WL[st.wl]||WL[1]).w)};
 const storyDone=i=>S[i].q.every((_,j)=>st.ans[i+'-'+j]?.done);
 const tokens=s=>s.includes('-')?s.split('-'):s.match(/sch|ch|ck|ei|au|eu|ie|./gi);
 
@@ -442,14 +442,14 @@ const LI={V:'Das V klingt meistens wie f: Vogel, Vater. In manchen Wörtern klin
 const NOAN=new Set(['Giraffe','Vase','Vulkan','Ingwer']);['Detektiv'].forEach(w=>NOSP.add(w));Object.assign(VERL,{Dieb:'Diebe',Krebs:'Krebse',Freund:'Freunde'});
 const learned0=u=>new Set(LET.slice(0,u+1).flat().map(g=>g.toLowerCase()));
 const learned=u=>{const x=learned0(u);(st.school||[]).forEach(g=>x.add(g));return x};
-const spellOK=(w,set,ps)=>!IRR.has(w)&&!NOSP.has(w)&&okW(w,set)&&[...pats(w)].every(p=>ps.has(p));
+const spellOK=(w,set,ps)=>!IRR.has(w)&&!NOSP.has(w)&&!/ai/i.test(w)&&okW(w,set)&&[...pats(w)].every(p=>ps.has(p));
 const SCH=()=>new Set(st.school||[]);
 const patOn=()=>st.patSync!==false&&(st.school||[]).length>0;
 const psAt=u=>patOn()?new Set(st.schoolPat||[]):patsAt(u);
 const patWait=i=>LS[i].k=='pat'&&patOn()&&!(st.schoolPat||[]).includes(LS[i].p);
 /* sentence generator: names + verbs (+ objects) -> many simple, correct sentences */
 const NM=[['Mi-a','👧'],['Le-a','👧'],['Le-na','👧'],['Ni-na','👧'],['Li-sa','👧'],['Mi-la','👧'],['An-na','👧'],['Ro-sa','👧'],['I-na','👧'],['Tim','👦'],['Tom','👦'],['O-le','👦'],['E-mil','👦'],['Le-o','👦'],['Ti-mo','👦'],['To-ni','👦'],['Ni-no','👦'],['Sa-mi','👦'],['A-li','👦'],['Ben','👦'],['Ma-ma','👩'],['O-ma','👵'],['O-pa','👴'],['Pa-pa','👨']];
-const VI=[['rennt','🏃'],['lacht','😄'],['turnt','🤸'],['tanzt','💃'],['malt','🎨'],['liest','📖'],['schläft','😴'],['singt','🎵'],['winkt','👋'],['ist da','🙋'],['ist mü-de','🥱'],['ist nass','💦'],['ist froh','😊'],['tobt','🤾'],['lernt','✏️'],['ist nett','🤗'],['ist toll','🌟'],['ruft','📣'],['nimmt Limo','🥤']];
+const VI=[['rennt','🏃'],['lacht','😄'],['turnt','🤸'],['tanzt','💃'],['malt','🎨'],['liest','📖'],['schläft','😴'],['singt','🎵'],['winkt','👋'],['ist da','🙋'],['ist mü-de','🥱'],['ist nass','💦'],['ist froh','😊'],['tobt','🤾'],['lernt','✏️'],['ist nett','🤗'],['ist toll','🌟'],['ruft','📣'],['nimmt Li-mo','🥤']];
 const OB={f:[['To-ma-ten','🍅'],['Me-lo-nen','🍉'],['Nu-deln','🍝'],['Sa-lat','🥗'],['Eis','🍦'],['Brot','🍞'],['Ba-na-nen','🍌'],['Äp-fel','🍎'],['Kek-se','🍪'],['Nüs-se','🥜'],['Tor-ten','🎂']],d:[['Li-mo','🥤'],['Milch','🥛'],['Tee','🍵'],['Saft','🧃'],['Was-ser','💧']],t:[['Ro-sen','🌹'],['Blu-men','🌷'],['Stei-ne','🪨'],['Mu-scheln','🐚'],['Bäl-le','⚽'],['La-ter-nen','🏮']],a:[['En-ten','🦆'],['La-mas','🦙']],b:[['Ro-sen','🌹'],['Blu-men','🌷'],['Bäl-le','⚽'],['La-ter-nen','🏮']],s:[['Stei-ne','🪨'],['Mu-scheln','🐚'],['Blu-men','🌷']],p:[['Ma-ma','👩'],['O-ma','👵'],['O-pa','👴'],['Pa-pa','👨'],['Le-a','👧'],['Tim','👦']]};
 const VT=[['isst','😋',['f']],['trinkt','🫗',['d']],['mag','❤️',['f','d','t','a','p']],['holt','🏃',['f','d','t','p']],['hat','🤲',['f','t','a']],['kauft','🛒',['f','d','b']],['malt','🎨',['f','t','a','p']],['sam-melt','🧺',['s']],['ruft','📣',['p']]];
 NM.push(...[['Lo-la','👧'],['Ma-ra','👧'],['Pi-a','👧'],['Fi-ne','👧'],['E-la','👧'],['El-la','👧'],['Mo-na','👧'],['Max','👦'],['Ma-lo','👦'],['Ti-lo','👦'],['Ra-mi','👦'],['Lu-ka','👦'],['Jo-na','👦'],['Mi-ro','👦'],['Ar-ne','👦']]);
@@ -459,9 +459,9 @@ OB.t.push(...[['Dra-chen','🪁'],['Bü-cher','📚'],['Stif-te','🖍️'],['Ma
 OB.p.push(...[['Lo-la','👧'],['Max','👦'],['Pi-a','👧'],['Ti-lo','👦']]);
 Object.assign(OB,{z:[['Af-fen','🐒'],['Hun-de','🐕'],['Kat-zen','🐈'],['Fi-sche','🐟'],['Ha-sen','🐇'],['Pa-pa-gei-en','🦜'],['Schne-cken','🐌'],['Kreb-se','🦀'],['Hüh-ner','🐔'],['Zie-gen','🐐'],['Schwei-ne','🐷'],['Kü-he','🐄'],['Bie-nen','🐝']],c:[['Kek-se','🍪'],['Tor-ten','🎂'],['Waf-feln','🧇'],['Bre-zeln','🥨'],['Pfann-ku-chen','🥞']],g:[['Ro-sen','🌹'],['Blu-men','🌷'],['Bäu-me','🌳']]});
 VT.push(...[['sucht','🔎',['t','z','p']],['fin-det','🤩',['t','s']],['füt-tert','🥣',['z']],['zählt','🧮',['s','z']],['sieht','👀',['z','t','p']],['packt','🎒',['t','f']],['teilt','🤝',['f']],['ver-steckt','🙈',['t','s']],['backt','🧑‍🍳',['c']],['gießt','🚿',['g']]]);
-const GEN=(()=>{const out=[];NM.forEach(([n,e])=>{VI.forEach(([v,ve],k)=>out.push({t:`${n} ${v}.`,p:e+ve,f:e+VI[(k+3)%VI.length][1],vi:v}));VT.forEach(([v,ve,cats],vi)=>{const arr=cats.flatMap(c=>OB[c]),ov=VT[(vi+1+((n.length+vi)%(VT.length-1)))%VT.length][1];arr.forEach(([o,oe],k)=>{if(o!=n)out.push({t:`${n} ${v} ${o}.`,v,o,p:e+ve+oe,f:e+ve+arr[(k+2)%arr.length][1],fv:e+ov+oe})})})});return out})();
+const GEN=(()=>{const out=[];NM.forEach(([n,e])=>{VI.forEach(([v,ve],k)=>{let j=3;while(j<VI.length+3&&VI[(k+j)%VI.length][1]==ve)j++;const z=VI[(k+j)%VI.length][1];out.push({t:`${n} ${v}.`,p:e+ve,f:z!=ve?e+z:null,vi:v})});VT.forEach(([v,ve,cats],vi)=>{const arr=cats.flatMap(c=>OB[c]),ov=VT[(vi+1+((n.length+vi)%(VT.length-1)))%VT.length][1];arr.forEach(([o,oe],k)=>{if(o!=n){let z=null;for(let j=2;j<arr.length+2;j++){const y=arr[(k+j)%arr.length][1];if(y!=oe){z=y;break}}out.push({t:`${n} ${v} ${o}.`,v,o,p:e+ve+oe,f:z?e+ve+z:null,fv:ov!=ve?e+ov+oe:null})}})})});return out})();
 const sentPool=set=>{const cur=SENTS.filter(x=>okW(plain(x[0]),set)),g=GEN.filter(x=>okW(plain(x.t),set));return [...cur,...pick(g,Math.max(6,10-cur.length)).map(x=>[x.t,x.p])]};
-const ynPool=set=>{const cur=YNP.filter(y=>okW(plain(y[1]),set)),g=GEN.filter(x=>okW(plain(x.t),set));return [...cur,...pick(g,6).map(x=>{const r=Math.random();return r<.5?[x.p,x.t,1]:[r<.78&&x.fv?x.fv:x.f,x.t,0]})]};
+const ynPool=set=>{const cur=YNP.filter(y=>okW(plain(y[1]),set)),g=GEN.filter(x=>okW(plain(x.t),set));return [...cur,...pick(g,6).map(x=>{const r=Math.random(),w=[x.fv,x.f].filter(y=>y&&y!==x.p);if(r<.5||!w.length)return [x.p,x.t,1];return [r<.78||w.length<2?w[0]:w[1],x.t,0]})]};
 const okW=(w,set)=>[...req(w)].every(r=>set.has(r));
 const SENTS=[...ES,...SL[1].s,...SL[2].s],YNP=[...YN,...EYN];
 /* variety: every exercise prefers the samples he has met least often; counts are kept in st.usec, so the next run brings different words, sentences and stories */
@@ -486,6 +486,8 @@ const MT=[{e:'🏖️⚽',s:['{N} ist am Meer.','{N} hat ei-nen Ball.','{N} kick
  {e:'🌊💦',s:['{N} ist am See.','Al-le sind am See.','{N} rennt.','{N} ist nass.','Ma-ma ist da.','Ma-ma lacht.','Al-le sind nass.']},
  {e:'🦙',s:['{N} malt La-mas.','La-mas sind toll.','{N} mag La-mas.','Ein La-ma ist am Stall.','{N} ist am Stall.','{N} lacht.']},
  {e:'⛺🔦',s:['{N} ist im Zelt.','Es ist Nacht.','{N} hat ei-ne Lam-pe.','{N} hört et-was.','Es ist ein I-gel.','{N} ist mu-tig.','{N} schläft.']},
+ {e:'🎨🍅',s:['{N} malt.','{N} malt To-ma-ten.','{N} malt Me-lo-nen.','O-ma malt En-ten.','Ma-ma nimmt To-ma-ten.','{N} lernt mit O-ma.','Al-le lernen.']},
+ {e:'🏃',s:['{N} rennt.','{N} rennt mit Ma-ma.','Ma-ma rennt mit.','O-ma lernt.','{N} lernt mit O-ma.','Al-le rennen.','Al-le lernen.']},
  {e:'🔔🥨',s:['Die Glo-cke läu-tet.','{N} rennt auf den Hof.','{N} hat ei-ne Bre-zel.','{N} teilt die Bre-zel.','Al-le sind satt.','{N} lacht.']}];
 const miniStory=set=>{const ok=t=>!set||okW(plain(t),set),kids=NM.filter(([n])=>ok(n)),ppl=kids.filter(([n])=>!/^(Ma-ma|O-ma|O-pa|Pa-pa)$/.test(n)),nm=pick(ppl.length?ppl:kids,2);if(!nm.length)return null;
  const [N,M]=nm,sub=(t,n)=>t.split('{N}').join(n[0]),inS=(ls,t)=>ls.some(l=>plain(l)==plain(t));let lines=[],e=N[1]+'📖',fal=[];
@@ -494,7 +496,7 @@ const miniStory=set=>{const ok=t=>!set||okW(plain(t),set),kids=NM.filter(([n])=>
  else{/* one action with two things, plus how the child is: 'Mia ist da. Mia isst Melonen. Mia isst Tomaten. Mia lacht.' */const OP=new Set(OB.p.map(x=>x[0])),bv={};g.filter(x=>x.v&&!/^(malt|ruft|hat|mag)$/.test(x.v)&&!OP.has(x.o)).forEach(x=>(bv[x.v]=bv[x.v]||[]).push(x));
   const tv=pick(Object.values(bv).filter(a=>a.length>=2).map(a=>({t:'v#'+a[0].v,a})),1)[0],mid=tv?pick(tv.a,2):[],vi=g.filter(x=>x.vi&&x.vi!='ist da'),da=g.find(x=>x.vi=='ist da'),end=pick(vi,mid.length?1:3);
   lines=[...(da?[da]:pick(vi.filter(x=>!end.includes(x)),1)),...mid,...end].map(x=>x.t);if(lines.length<3)return null}
- const wd=new Set(lines.flatMap(l=>plain(l).toLowerCase().replace(/[^a-zäöüß ]/g,'').split(' '))),g2=GEN.filter(x=>x.t.startsWith(N[0]+' ')&&ok(x.t)&&!inS(lines,x.t)&&!wd.has(plain(x.t).toLowerCase().replace(/[^a-zäöüß ]/g,'').split(' ')[1])).map(x=>x.t);fal=[...pick([...new Set(fal)],1),...pick(g2,2)].filter((t,i,a)=>a.indexOf(t)==i&&!inS(lines,t)).slice(0,2);if(!fal.length)return null;
+ const wd=new Set(lines.flatMap(l=>plain(l).toLowerCase().replace(/[^a-zäöüß ]/g,'').split(' '))),g2=GEN.filter(x=>x.t.startsWith(N[0]+' ')&&ok(x.t)&&!inS(lines,x.t)&&!wd.has(plain(x.t).toLowerCase().replace(/[^a-zäöüß ]/g,'').split(' ')[1])).map(x=>x.t);if(!ch.T&&M)fal=lines.filter(l=>l.startsWith(N[0]+' ')).map(l=>M[0]+l.slice(N[0].length)).filter(t=>ok(t)&&!inS(lines,t));fal=[...pick([...new Set(fal)],1),...pick(g2,2)].filter((t,i,a)=>a.indexOf(t)==i&&!inS(lines,t)).slice(0,2);if(!fal.length)return null;
  return {k:'mini',mt:ch.t,t:N[0],p:e,lines,qs:shuffle([...pick(lines,2).map(t=>[t,1]),...fal.map(t=>[t,0])]),i:-1,wq:null}};
 const miniHTML=(s,a)=>{const top=`<div class="sthead"><h2>${text(s.t)}</h2><div class="pic">${s.p}</div></div><div class="story"><p>${s.lines.map(x=>`${text(x)}<button class="play" data-say="${plain(x)}" aria-label="Satz vorlesen">▶</button>`).join(' ')}</p></div>`;
  if(s.i<0)return top+`<div class="row"><button class="btn go" data-${a}="mgo">✓ Fertig gelesen</button></div>`;if(s.i>=s.qs.length)return top+doneV('🧐','Super verstanden!');const [t]=s.qs[s.i];
@@ -537,9 +539,10 @@ const diktatStep=list=>({k:'diktat',list,i:0,typed:'',shift:false,tries:0});
 const DAY=864e5,IV=[0,1,3,7,14,30];
 /* one review record per word AND skill: 'Hund' = reading, 'Hund#s' = spelling */
 const SKY=(w,sk)=>sk=='spell'?w+'#s':w;
-const srsBad=(w,sk='read')=>{if(!w||IRR.has(w)||!WB(w))return;st.srs=st.srs||{};st.srs[SKY(w,sk)]={w,b:0,due:Date.now(),sk};if(!st.prac.includes(w))st.prac.push(w)};
+const WBX=w=>WB(w)||BWM().get(w);
+const srsBad=(w,sk='read')=>{if(!w||IRR.has(w)||!WBX(w))return;st.srs=st.srs||{};st.srs[SKY(w,sk)]={w,b:0,due:Date.now(),sk};if(!st.prac.includes(w))st.prac.push(w)};
 const srsGood=(w,sk='read')=>{const k=SKY(w,sk),e=(st.srs||{})[k];if(!e||e.due>Date.now()+12*36e5)return;e.b++;if(e.b>=IV.length){delete st.srs[k];if(!st.srs[SKY(w,sk=='spell'?'read':'spell')])st.prac=st.prac.filter(x=>x!=w)}else e.due=Date.now()+IV[e.b]*DAY-4*36e5};
-const dueWords=(set,sk='read',ps)=>Object.entries(st.srs||{}).filter(([,e])=>e.due<=Date.now()&&(e.sk||'read')==sk).sort((a,b)=>a[1].due-b[1].due).map(([k,e])=>WB(e.w||k.replace(/#s$/,''))).filter(w=>w&&(sk=='spell'?spellOK(w[0],set,ps||new Set()):okW(w[0],set))).slice(0,4);
+const dueWords=(set,sk='read',ps)=>Object.entries(st.srs||{}).filter(([,e])=>e.due<=Date.now()&&(e.sk||'read')==sk).sort((a,b)=>a[1].due-b[1].due).map(([k,e])=>WBX(e.w||k.replace(/#s$/,''))).filter(w=>w&&(sk=='spell'?spellOK(w[0],set,ps||new Set()):okW(w[0],set))).slice(0,4);
 const revStep=(set,ps)=>{const r=dueWords(set),w=dueWords(set,'spell',ps).slice(0,3),o=[];if(r.length)o.push({k:'woerter',list:r,i:0,rev:true});const sh=w.filter(x=>x[0].length<=9),lg=w.filter(x=>x[0].length>9);if(sh.length)o.push(Object.assign(schreibStep(sh,set),{rev:true}));if(lg.length)o.push(Object.assign(schreibStep(lg,set,true),{rev:true}));return o};
 /* split a syllable into onset + rest using the same graphemes as everywhere else: Ei+s, Au+s, Sch+u, M+a */
 const VG=/^(ei|au|eu|äu|ie|[aeiouäöüy])$/i;
@@ -845,10 +848,11 @@ lektion(){const R=st.les;if(!R)return views.start();const s=R.steps[R.si],last=s
  <div class="nextbar">${R.si>0&&!last&&s.k!='urkunde'?'<button class="btn" data-x="back" aria-label="Zurück">←</button>':''}<button class="nextbtn" data-x="next" ${s.done?'':'disabled'}>${lbl}</button></div>`},
 start(){const n=nextIdx(),all=n>=LS.length,sc=st.school||[],has=sc.length>0,a1=LS.findIndex(l=>l.k=='long'),a2=LS.findIndex(l=>l.k=='story');
  const G=[['Laute und Buchstaben',0,a1],['Lesen',a1,a2],['Geschichten',a2,LS.length-1],['Abschluss',LS.length-1,LS.length]];
- const pathOk=!all&&allowed(n),schoolFirst=has&&!pathOk,prog=st.les&&!st.les.fin&&st.les.si>0,progS=prog&&st.les.li<0,progP=prog&&st.les.li==n;
+ const pathOk=!all&&allowed(n),schoolFirst=has&&!pathOk,prog=st.les&&!st.les.fin&&st.les.si>0,progS=prog&&st.les.li==-1,progB=prog&&st.les.li<=-10,progP=prog&&st.les.li==n;
  const schoolBtn=(main)=>`<button class="${main?'nextbtn':'btn go'}" data-x="go" data-li="-1">🏫 ${progS?'Weiter üben':'Mit Schulbuchstaben üben'}</button>`;
  let hero;
- if(all)hero=`<div><h2>Du hast alles geschafft! 🏆</h2><p class="hint" style="margin:0">Lies weiter in den Geschichten oder spiel im Quiz.</p></div><button class="nextbtn" data-x="go" data-li="${LS.length-1}" data-cert="1">🏆 Urkunde</button>`;
+ if(progB)hero=`<div><p class="hint" style="margin:0">Schritt ${st.les.si+1} von ${st.les.steps.length}</p><h2 style="margin:0">${esc(LSX(st.les.li).n)}</h2></div><button class="nextbtn" data-x="go" data-li="${st.les.li}">📚 Weiter lesen</button>`;
+ else if(all)hero=`<div><h2>Du hast alles geschafft! 🏆</h2><p class="hint" style="margin:0">Lies weiter in den Geschichten oder spiel im Quiz.</p></div><button class="nextbtn" data-x="go" data-li="${LS.length-1}" data-cert="1">🏆 Urkunde</button>`;
  else if(schoolFirst)hero=`<div><p class="hint" style="margin:0">${progS?`Schritt ${st.les.si+1} von ${st.les.steps.length}`:'Heute üben'}</p><h2 style="margin:0">Wörter und Sätze mit deinen Schulbuchstaben</h2></div>${schoolBtn(true)}`;
  else hero=`<div><p class="hint" style="margin:0">${progP?`Schritt ${st.les.si+1} von ${st.les.steps.length}`:`Lektion ${n+1} von ${LS.length}`}</p><h2 style="margin:0">${LS[n].k=='let'?'Neue Laute: ':''}${LS[n].k=='let'?LS[n].g.filter(g=>!sc.includes(g.toLowerCase())).join(' '):LS[n].n}</h2></div><button class="nextbtn" data-x="go" data-li="${n}">▶ ${progP?'Weiter':'Los geht’s'}</button>`;
  const schoolCard=has?`<div class="school"><div><b>🏫 Aus der Schule (${sc.length})</b><div class="chipsmall">${sc.map(g=>`<span>${cap(g)}</span>`).join('')}</div></div><div class="row" style="margin:0">${schoolFirst?'':schoolBtn(false)}<a class="btn" href="#schule" style="text-decoration:none">✏️ Buchstaben ändern</a></div></div>`
@@ -882,14 +886,14 @@ silben(){const {c:CC,v:VV}=SCS(),sx=SX();if(!CC.length||!VV.length)return noFit(
 <div class="scroll"><table class="carpet"><thead><tr><th></th>${VV.map(v=>`<th>${v}</th>`).join('')}</tr></thead><tbody>${CC.map(c=>`<tr><th>${c}</th>${VV.map(v=>`<td><button data-say="${(c+v).toLowerCase()}">${c}${v}</button></td>`).join('')}</tr>`).join('')}</tbody></table></div>`},
 
 woerter(){const sx=SX();let lv=wlist();if(!lv.length){st.wl=sx?'m':1;st.wi=0;lv=wlist()}if(!lv.length)return noFit();if(st.wi>=lv.length)st.wi=0;const [w,p,s]=lv[st.wi];
- const fw=a=>sx?a.filter(x=>!IRR.has(x[0])&&okW(x[0],sx)):a,pr=fw(st.prac.map(x=>WB(x)).filter(Boolean)),ch=Object.entries(WL).map(([k,l])=>[k,fw(l.w)]).filter(([,a])=>a.length).map(([k,a])=>[k,`Stufe ${k} <small>${WL[k].n} · ${a.filter(x=>sure(x[0])).length}/${a.length}</small>`]);if(sx||st.wl=='m')ch.unshift(['m',`⭐ Meine Buchstaben <small>${MYW().length}</small>`]);if(pr.length)ch.push(['p',`Übungskiste <small>${pr.length}</small>`]);
+ const fw=a=>sx?a.filter(x=>!IRR.has(x[0])&&okW(x[0],sx)):a,pr=st.prac.map(x=>WBX(x)).filter(w=>w&&(isBW(w[0])||fw([w]).length)),ch=Object.entries(WL).map(([k,l])=>[k,fw(l.w)]).filter(([,a])=>a.length).map(([k,a])=>[k,`Stufe ${k} <small>${WL[k].n} · ${a.filter(x=>sure(x[0])).length}/${a.length}</small>`]);if(sx||st.wl=='m')ch.unshift(['m',`⭐ Meine Buchstaben <small>${MYW().length}</small>`]);if(pr.length)ch.push(['p',`Übungskiste <small>${pr.length}</small>`]);
  return chips(ch,st.wl,'wl')+(sx?strictNote(sx):'')+`
-<p class="hint">${st.wl=='p'?'Diese Wörter üben wir noch einmal.':'Lies jede Silbe, dann das ganze Wort – laut!'} <span class="count">Wort ${st.wi+1} von ${lv.length}</span></p>
+<p class="hint">${st.wl=='p'?'Diese Wörter üben wir noch einmal.'+(lv.some(x=>isBW(x[0]))?' 📚 = Wort aus deinem Buch.':''):'Lies jede Silbe, dann das ganze Wort – laut!'} <span class="count">Wort ${st.wi+1} von ${lv.length}</span></p>
 <div class="word" id="bw">${bigWord(s)}</div>
 <div class="pic ${st.shown?'':'hidden'}">${p}</div>
 ${st.shown?`<div class="row"><button class="btn ok" data-act="good">✓ Selbst richtig gelesen</button><button class="btn" data-act="again">↻ Nochmal üben</button></div><p class="hint" style="text-align:center;margin-top:8px">Erwachsene tippen: Hat das Kind das Wort selbst gelesen?</p>`
 :`<div class="row"><button class="btn" data-act="wprev" aria-label="Zurück">←</button><button class="btn" data-act="swing" data-s="${s}" data-w="${w}">〰 Silben schwingen</button><button class="btn go" data-act="wshow">👀 Bild zeigen</button></div>`}
-<div class="list">${lv.map((x,i)=>`<button data-wi="${i}" aria-pressed="${i==st.wi}" class="${sure(x[0])?'done':st.prac.includes(x[0])?'pr':''}">${x[0]}</button>`).join('')}</div>
+<div class="list">${lv.map((x,i)=>`<button data-wi="${i}" aria-pressed="${i==st.wi}" class="${sure(x[0])?'done':st.prac.includes(x[0])?'pr':''}">${st.wl=='p'&&isBW(x[0])?'📚 ':''}${x[0]}</button>`).join('')}</div>
 <p class="hint" style="margin-top:10px">Grün = sicher gelesen (2× ✓) · Orange = in der Übungskiste</p>`},
 
 saetze(){const sx=SX();let lv=slist();if(!lv.s.length&&sx){st.sl='m';st.si=0;lv=slist()}if(!lv.s.length)return noFit();if(st.si>=lv.s.length)st.si=0;const [t,p]=lv.s[st.si];return chips([...(sx||st.sl=='m'?[['m',`⭐ Meine Sätze <small>${MYS().length}</small>`]]:[]),...Object.entries(SL).filter(([k,l])=>!sx||l.s.some(y=>okW(plain(y[0]),sx))).map(([k,l])=>[k,l.n])],st.sl,'sl')+(sx?strictNote(sx):'')+`
@@ -989,9 +993,12 @@ const BOOKS=[
    q:[['Wovor hat Peter Angst?',['Vor Hunden.','Vor der Schule.','Vor Jan.']],['Warum ist Jan beleidigt?',['Peter ist einfach weggefahren.','Peter hat ihn gehauen.','Peter hat seinen Ball.']],['Was soll Peter zu Jan bringen?',['Die Aufgaben.','Einen Kuchen.','Blumen.']],['Was zieht Peter an, damit er sich sicher fühlt?',['Helm, Lederjacke und Boxhandschuhe.','Einen Schlafanzug.','Eine Maske.']],['Was macht der Hund bei Peter?',['Er schnuppert und wedelt mit dem Schwanz.','Er beißt.','Er bellt laut.']]]}]}
 ];
 const BKW=([sy,e])=>[sy.replace(/-/g,''),e,sy];
+/* book words: own lookup, so 'Nochmal üben' keeps them (they are not in the picture bank) */
+let _bw=null;const BWM=()=>_bw||(_bw=new Map(BOOKS.flatMap(B=>B.ch.flatMap(C=>[...C.w,...(C.b||[])].map(BKW))).filter(w=>!WB(w[0])).map(w=>[w[0],w])));const isBW=w=>!WB(w)&&BWM().has(w);
 const bookLi=(b,c)=>-10-b*10-c,bookOf=li=>{const k=-10-li;return [Math.floor(k/10),k%10]};
 const buildBook=li=>{const [b,c]=bookOf(li),B=BOOKS[b],C=B.ch[c],W=C.w.map(BKW),out=[];
- out.push({k:'woerter',list:pick(W,Math.min(8,W.length)),i:0});
+ const due=Object.values(st.srs||{}).filter(e=>e&&e.due<=Date.now()&&(e.sk||'read')=='read'&&isBW(e.w)).map(e=>BWM().get(e.w)).slice(0,5);if(due.length)out.push({k:'woerter',list:due,i:0,rev:true});
+ out.push({k:'woerter',list:pick(W.filter(w=>!due.some(d=>d[0]==w[0])),Math.min(8,W.length)),i:0});
  if(C.b){const P=C.b.map(BKW),rs=pick(P,5).map(t=>({a:t,opts:shuffle([t,...pick(P.filter(x=>x[0]!=t[0]&&x[1]!=t[1]),2)])}));out.push({k:'bild',rounds:rs,i:0,wrong:[]})}
  out.push({k:'buch',b,c,done:false});
  out.push({k:'bq',rounds:C.q.map(([q,o])=>({q,o,ord:shuffle([0,1,2])})),i:0,wrong:[]});
