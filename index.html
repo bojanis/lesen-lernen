@@ -216,6 +216,15 @@ nav[hidden]{display:none}
 .lvgo{font-size:22px;padding:12px 24px}
 .lvadv{background:var(--line);border-radius:14px;padding:10px 14px}
 .btn.no{background:var(--red);color:var(--on)}
+.lu.act b{text-shadow:0 0 .12em color-mix(in srgb,var(--green) 70%,transparent)}
+.lvtip{text-align:center;margin:2px 0 6px;font-size:18px}
+.lvmodel{text-align:center;font-size:24px}
+.lvov{border:2px solid var(--line);border-radius:18px;padding:12px 16px;margin:10px 0}
+.lvgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:6px;margin:10px 0}
+.lvgrid div{background:var(--line);border-radius:10px;padding:6px 10px}
+#lvrecbar{position:fixed;left:50%;transform:translateX(-50%);bottom:12px;z-index:99;background:#c62828;color:#fff;border-radius:999px;padding:8px 10px 8px 18px;display:flex;gap:12px;align-items:center;box-shadow:0 4px 16px #0006;font-size:18px}
+#lvrecbar[hidden]{display:none}
+#lvrecbar .btn{background:#fff;color:#c62828;font-weight:700}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 </head>
@@ -329,7 +338,7 @@ const ALLW=Object.values(WL).flatMap(l=>l.w),SN=Object.values(SL).reduce((n,l)=>
 /* ---------- state ---------- */
 let st={tab:'start',li:12,flash:'Ma',wl:1,wi:0,shown:false,sl:1,si:0,sshown:false,story:0,qt:'bild',ql:1,q:null,stars:0,seen:[],read:[],sread:[],ans:{},help:true,mast:{},prac:[],speech:{rate:'slow',voice:''},path:{cur:0,done:{}},les:null,log:{},flu:[],mins:0,school:[],schoolSync:true,schoolSeen:[],slog:[],name:'',unlock:false,srs:{},pchk:{},schoolPat:[],vloc:false,lvb:null,lvs:null,lvv:''};
 const DEF=JSON.parse(JSON.stringify(st));
-const APPV='2026-12-21';/* app build: before a new build first touches the saved progress, a copy is kept (parent page: restore) */
+const APPV='2026-12-22';/* app build: before a new build first touches the saved progress, a copy is kept (parent page: restore) */
 try{const raw=localStorage.getItem('lesenV2'),s=JSON.parse(raw||'null');if(s){Object.assign(st,s);if(s.app!==APPV){try{localStorage.setItem('lesenV2_bak',raw);localStorage.setItem('lesenV2_bakd',JSON.stringify({d:new Date().toISOString(),from:s.app||'2026-12-early'}))}catch(e){}}}else st.stars=+localStorage.getItem('lesenStars')||0}catch(e){}
 st.app=APPV;
 let STORE=true;try{localStorage.setItem('lesenT','1');localStorage.removeItem('lesenT')}catch(e){STORE=false}
@@ -957,7 +966,7 @@ quiz(){if(!st.q||st.q.t!=st.qt||st.q.sk!==SXK()||(st.q.pool&&st.q.pool!=st.ql))n
 
 const render=()=>{document.body.classList.toggle('help',st.help);$('help').setAttribute('aria-pressed',st.help);$('help').querySelector('i').textContent=st.help?'an':'aus';
  const inL=st.tab=='lektion';$('tabs').hidden=inL;document.querySelector('.parent').hidden=inL;
- stage.innerHTML=views[st.tab]();noteSeen();if(st.tab=='verbinden'||inL&&cur()?.k=='lvx')lvMount();if(inL&&cur()?.k=='trace')setupTrace();if(inL&&cur()?.k=='schleif'&&cur().ph==1)setTimeout(()=>document.querySelector('.blend')?.classList.add('j'),60);$('starCount').textContent=st.stars;document.querySelectorAll('#tabs a').forEach(a=>a.toggleAttribute('aria-current',a.hash=='#'+st.tab))};
+ stage.innerHTML=views[st.tab]();noteSeen();lvAfterRender();if(inL&&cur()?.k=='trace')setupTrace();if(inL&&cur()?.k=='schleif'&&cur().ph==1)setTimeout(()=>document.querySelector('.blend')?.classList.add('j'),60);$('starCount').textContent=st.stars;document.querySelectorAll('#tabs a').forEach(a=>a.toggleAttribute('aria-current',a.hash=='#'+st.tab))};
 const route=()=>{let h=location.hash.slice(1)||'start';if(h=='lektion'&&!st.les)h='start';if(T.includes(h)&&h!=st.tab){st.tab=h;render();scrollTo({top:0})}};
 addEventListener('hashchange',route);
 $('help').addEventListener('click',()=>{st.help=!st.help;save();render()});
@@ -1067,50 +1076,85 @@ const migrate=()=>{const cn=LS.map(l=>l.n),old=Array.isArray(st.lsn)?st.lsn:OLDN
  repairLes()};
 if(SX()){st.wl='m';st.sl='m'}
 const syncCtl=()=>{$('vlocal').checked=!!st.vloc;$('kidname').value=st.name||'';$('vrate').value=st.speech?.rate||'slow';$('unlock').textContent=st.unlock?'Lektionen wieder sperren':'Alle Lektionen freischalten';if('speechSynthesis' in window){pickVoice();voiceCheck()}};
-/* ================= 🔗 Laute verbinden – sound-blending training =================
-   Principles: continuous sounds (Mmmm-a → Ma), never letter names, never a fake blend made of two clips.
-   Isolated sounds and slow blends are NEVER spoken by the device voice (it would say "Em", "Te" ...):
-   only a parent recording (🎙️, stored on this device) or the adult beside him gives them.
-   The device voice may say whole syllables/words/sentences – shown as "ungeprüft" until a parent ticked it. */
-const LVR=/^s[pt](?=[aeiouäöü])|sch|ch|ck|pf|qu|tz|ei|ai|au|eu|äu|ie|aa|ee|oo|[aeiouäöü]h(?![aeiouäöü])|ng|nk|([bdfglmnprst])\1|./g;
+/* ================= 🔗 Laute verbinden – sound-blending training (v2) =================
+   - Continuous sounds (Mmmm-a → Ma), never letter names, no inserted "e", no fake blend from two clips.
+   - All instructional audio goes through ONE function (lvAudio) that respects every setting.
+   - The device voice never says isolated sounds or stretched blends. Stretched blends come from an approved
+     parent recording or an approved synthetic sound model (M/L/N + a/e/i/o) – otherwise the adult demonstrates.
+   - Progress counts only adult-confirmed independent reading. History is kept in separate categories. */
+const LVR=/sch|ch|ck|pf|qu|tz|ei|ai|au|eu|äu|ie|aa|ee|oo|[aeiouäöü]h(?![aeiouäöü])|ng|nk|([bdfglmnprst])\1|./g;
+/* units: graphemes; an initial st/sp is TWO sounds (sch + t / sch + p) and stays two units */
 const lvU=s=>{s=String(s);const m=s.toLowerCase().match(LVR)||[];let k=0;return m.map(u=>{const o=s.substr(k,u.length);k+=u.length;return o})};
+/* ---------- German sound model ---------- */
+const PHS={m:'mmm',n:'nnn',l:'lll',f:'fff',w:'www',v:'fff',s:'sss',ß:'sss',sch:'sch',ch:'ch',j:'j',h:'h',r:'rr',ng:'ng',nk:'ng-k'};
+const PHK=new Set(['p','b','t','d','k','g','c','ck']),PHA={z:'ts',tz:'ts',pf:'pf',qu:'kw',x:'ks'};
+const PHV=new Set(['a','e','i','o','u','y']),PHU=new Set(['ä','ö','ü']),PHD=new Set(['au','ei','eu','äu','ai']),PHL=new Set(['ie','aa','ee','oo']);
+/* info for unit j of word w: cat = sus | stop | aff | vow | uml | diph | long ; sound text for the adult; notes */
+const lvPh=(us,j)=>{const raw=us[j],u=raw.toLowerCase(),nx=(us[j+1]||'').toLowerCase(),pv=(us[j-1]||'').toLowerCase(),last=j==us.length-1;
+ if(u=='s'&&j==0&&/^[tp]$/.test(nx))return {cat:'sus',snd:'sch',note:'st'};
+ if(u=='s')return {cat:'sus',snd:j==0||PHV.has(pv)&&(PHV.has(nx)||PHD.has(nx))?'sss':'sss'};
+ if(u=='ch')return {cat:'sus',snd:'ch',note:/^(a|o|u|au)$/.test(pv)?'ach':'ich'};
+ if(PHS[u])return {cat:'sus',snd:PHS[u]};
+ if(PHK.has(u)||/^(bb|dd|gg|pp|tt)$/.test(u)){const dv=last&&/^[bdg]$/.test(u);return {cat:'stop',snd:dv?{b:'p',d:'t',g:'k'}[u]:u=='ck'?'k':u[0],note:dv?'dev':u=='ck'?'ck':''}}
+ if(PHA[u])return {cat:'aff',snd:PHA[u]};
+ if(/^([lmnfrs])\1$/.test(u))return {cat:'sus',snd:PHS[u[0]],note:'dbl'};
+ if(PHD.has(u))return {cat:'diph',snd:u=='ai'?'ei':u=='äu'?'eu':u};
+ if(PHL.has(u))return {cat:'long',snd:u=='ie'?'ii':u[0]+u[0]};
+ if(/^[aeiouäöü]h$/.test(u))return {cat:'long',snd:u[0]+u[0],note:'h'};
+ if(PHU.has(u))return {cat:'uml',snd:u};
+ if(PHV.has(u)){/* length: short before a double consonant / ck / tz / two consonants; long when open */const rest=us.slice(j+1).map(x=>x.toLowerCase());const n1=rest[0]||'',n2=rest[1]||'';const short=/^([bdfglmnprst])\1$|^(ck|tz)$/.test(n1)||n1&&n2&&!PHV.has(n1)&&!PHD.has(n1)&&!PHL.has(n1)&&!PHV.has(n2)&&!PHD.has(n2)&&!PHL.has(n2)&&n2!='';return {cat:'vow',snd:short?u:u+u,len:short?'k':'l'}}
+ return {cat:'stop',snd:u}};
 const LVV=u=>/^([aeiouäöüy]|ei|ai|au|eu|äu|ie|aa|ee|oo|[aeiouäöü]h)$/i.test(u);
-const LVSUS=new Set(['m','n','l','f','s','ß','sch','w','r','ch','j','h','v','ng','mm','nn','ll','ff','ss','rr','st','sp']);
-const lvCls=u=>LVV(u)?'uv':LVSUS.has(u.toLowerCase())?'us':'uk';
-const LVCS=['m','l','n','f','s','w','sch'],LVCR=['r','h','j'],LVCK=['t','d','b','p','k','g','z'],LVO=['a','o','i','e','u'];
-const LVNOT=new Set(['el','em','en','ef','es','er','ex']);/* reverse syllables that sound like letter names – left out */
-const LVREAL=new Set(['am','an','im','in','um','ab','ob','es','er','ist','mit','um','oma','ja']);
-const LVN=[['Nora','👧','No-ra'],['Lara','👧','La-ra'],['Anton','👦','An-ton'],['Tee','🍵','Tee'],['See','🏞️','See'],['Zoo','🦁','Zoo'],['Glas','🥛','Glas'],['Gras','🌱','Gras'],['Kran','🏗️','Kran'],['Knie','🦵','Knie'],['Prinz','🤴','Prinz'],['Schwan','🦢','Schwan'],['Schnee','❄️','Schnee'],['Trommel','🥁','Trom-mel'],['Tier','🐾','Tier'],['Bad','🛁','Bad']];
-const LVSENT=['Mama malt.','Oma malt.','Timo rennt.','Mia lernt.','Mona malt Mama.','Tom malt Tomaten.','Nina malt Melonen.','Lara malt Enten.','Timo nimmt Limo.','Mama malt mit Oma.','Mila lernt mit Mama.','Tom rennt mit Timo.','Nora malt Oma.','Anton rennt.','Lara lernt mit Nora.','Emil malt Tomaten.','Lena nimmt Limo.','Toni malt mit Mila.','Mara malt Lamas.','Oma nimmt Melonen.','Tim rennt mit Toni.','Lola malt mit Lena.','Mia malt Enten.','Timo malt Torten.','Nina nimmt Tomaten.','Mona rennt mit Mia.','Anton malt mit Emil.','Emil lernt mit Oma.','Nora nimmt Limo mit.','Mila malt Laternen.','Lena lernt.','Tom malt mit Mama.'];
-/* invented "robot" words: screened against a large German word-frequency list (none is a real word or common name) */
-const LVROBO='memi leli lero liti nelo nime niri rali ralo relo riro rono rilo laro nalo momi leri lole meti rero temo teto teni neti riti rimi bafe bamo bamu bebu behu beku bepa bewu bidu bihe bihu bilu bonu bopa bopu bufa bugu buhi bume bumo buno bupi dapu daso dedu demu depu detu dihe diki dipe dobo dofo doho dolu dopi dowa dowi dufo duhe dunu duso duwi duwu fadu faho fefi fefo fego fegu fehu feke feso fewe fisu fofa folo folu fopo fopu fude fudu fuha fuhe funu fuwu gako gibo gife giki gimi goba gobe godu gofo goge gohe goru gowo gowu gufa guga guho gunu gupa guso gusu guwa hadu hafe hagu hapo hewu hibe hibo hifa hifo hili hipo hiso hofo hohu howo hufa huga hugu huha huho huku huwo kaso kawo kebo kefa kefe kega kege kegu keha kehe kemu kewu kige kiha kihe kihu kimu kire kofa kupu kuto kuwo ladu laho lanu laru ledu lefa lefi lefo lepu lewu litu lofe loku lopo lopu losu lowi lufe lufu luhu luku lunu mafo mawe mebe mebi mebu medu meho melu mepu mewi mife miwo mopi mopu mowi mube mufa mufu muhu mupi mupo muwo nafo nafu nenu nesu nibu nipi nipu niru nisu niwo nodu nohi noru nowu nufi nuge nupa nure nuro nuse nuto nuwa pamo peba pebe peki peme pemu pepu pifo pigu pilu pipu pofa pofu pomu posu puba pubu pufe pufi puki puwi puwo reho rehu reke reku repu rewo rewu rifo rifu rihi riru riwa rodu rogi rogu roha rowo rubu rufu ruhu runi rure sapu sebu sedu sefe sehi semu senu sesu sewe sewo sewu sife siho sofe sofu sogi sohe sohi sufe suhu suto sutu tafa tafu tapo tede tedu tefe tefo telu tetu tewo tidu tife tifu tipe todu tohi topu towu tume tumu tuno tunu wabo wape wato wefa weki wepe weri weti wifa wifu wohe wone wopi woro wugi wugo wuho wuko wule wuri wuta wuwa'.split(' ');
-const LVG={m:'Lips closed, hum: “mmmm” – as long as you like. Never “em”.',n:'Tongue behind the top teeth, hum through the nose: “nnnn”. Never “en”.',l:'Tongue tip up behind the teeth, let the voice flow: “llll”. Never “el”.',f:'Top teeth on the lower lip, blow: “ffff”. Never “eff”.',s:'At the start of a syllable German s buzzes like a bee: “zzzz” (Sonne). At the end it hisses: “ssss” (Haus). Never “es”.',sch:'Round lips, hiss: “shhhh”. Never “es-ce-ha”.',w:'Top teeth on the lower lip, buzz: “vvvv”. Never “we”.',r:'Softly at the back of the throat, like a quiet purr or gentle gargle: “rrr”. Never “er”. If it is hard, start with the vowel sound and let the r slide in front of it.',h:'Just breathe out: “hhh”. Never “ha”.',j:'Like the start of “ja”: “jjj”. Never “jott”.',ch:'After i/e: hiss like an angry cat (ich). After a/o/u: a soft snore at the back (ach).',t:'SHORT: a quick tongue tap without voice, “t”. Never “te”. Go straight into the vowel: “Ta”.',d:'SHORT: a tongue tap with voice, straight into the vowel. Never “de”.',b:'SHORT: the lips pop open straight into the vowel. Never “be”.',p:'SHORT: the lips pop with a little puff. Never “pe”.',k:'SHORT: a little click at the back, straight into the vowel. Never “ka”.',g:'SHORT: a voiced click at the back. Never “ge”.',z:'SHORT: “ts”, then the vowel. Never “zet”.',pf:'Lips pop into an f: “pf”.',qu:'“kw”: k straight into w.',st:'At the start of a word: “scht” (Stern).',sp:'At the start of a word: “schp” (Spiel).',ng:'One sound at the back of the nose (Ring). No extra g.',nk:'ng plus a short k (Bank).',a:'Mouth wide open: “aaa”.',e:'Smile a little: “eee” (as in See).',i:'Big smile: “iii”.',o:'Round lips: “ooo”.',u:'Lips forward and small: “uuu”.',ei:'ONE sound, as in Eis – never “e-i”.',ai:'Sounds like ei.',au:'ONE sound, as in Auto – never “a-u”.',eu:'ONE sound, as in Eule.',äu:'Sounds like eu.',ie:'One long “iii” – the e is silent.',ä:'Like a wide e: “äää”.',ö:'Say e with round lips: “ööö”.',ü:'Say i with round lips: “üüü”.'};
+const lvCls=(u,us,j)=>{const p=Array.isArray(us)&&typeof j=='number'?lvPh(us,j):lvPh([u],0);return /vow|uml|diph|long/.test(p.cat)?'uv':p.cat=='sus'?'us':'uk'};
+/* cue for the adult: built from the sound model – never by repeating letters */
+const lvCue=x=>{const us=lvU(x.t||x);return us.map((u,j)=>{const p=lvPh(us,j);return p.cat=='stop'||p.cat=='aff'?p.snd+'⚡':p.snd}).map((s,j)=>j==0?s[0].toUpperCase()+s.slice(1):s).join('–')};
+const LVUP=u=>u.length==1?u.toUpperCase():u[0].toUpperCase()+u.slice(1);
+/* German tip after difficulty – respects the sound type */
+const lvTip=x=>{const t=x.t||x,us=lvU(t),out=[];if(!us.length)return '';const p0=lvPh(us,0),u0=us[0],v1=us.findIndex(u=>LVV(u));
+ const multi=us.map(u=>u.toLowerCase()).find(u=>['sch','ch','ei','au','eu','äu','ie','ck','ng','qu','pf','tz','ai'].includes(u));
+ if(p0.note=='st')out.push(`Am Anfang klingt ${LVUP(u0)}${us[1]} wie „sch${us[1].toLowerCase()}“.`);
+ if(multi){const M={sch:'S, C und H gehören hier zusammen. Du hörst „sch“.',ch:'C und H gehören zusammen. Du hörst „ch“.',ei:'E und I gehören hier zusammen. Du hörst „ei“.',ai:'A und I gehören zusammen. Du hörst „ei“.',au:'A und U gehören hier zusammen. Du hörst „au“.',eu:'E und U gehören zusammen. Du hörst „eu“.',äu:'Ä und U gehören zusammen. Du hörst „eu“.',ie:'I und E gehören zusammen. Du hörst ein langes „i“.',ck:'C und K gehören zusammen. Du hörst ein kurzes „k“.',ng:'N und G gehören zusammen. Du hörst „ng“ wie bei Ring.',qu:'Q und U: Du hörst „kw“.',pf:'P und F: Du hörst „pf“ – ganz schnell hintereinander.',tz:'T und Z: Du hörst ein kurzes „ts“.'};out.push(M[multi])}
+ if(v1>0&&!multi&&p0.note!='st'){const V=us[v1],c=lvPh(us,0);const syl=us.slice(0,v1+1).join('');if(c.cat=='sus')out.push(`Halte das ${LVUP(u0)} und gleite direkt zum ${LVUP(V)}. ${LVUP(c.snd)}–${V.toLowerCase()}. ${cap1(syl.toLowerCase())}!`);else out.push(`Das ${LVUP(u0)} ist ganz kurz. Geh sofort zum ${LVUP(V)}. ${cap1(syl.toLowerCase())}!`)}
+ if(v1==0&&us[1]){const c=lvPh(us,1);out.push(c.cat=='sus'?`Sag das ${LVUP(us[0])} und gleite gleich weiter ins ${LVUP(us[1])}: ${us[0].toLowerCase()}–${c.snd}. ${t}!`:`Sag das ${LVUP(us[0])} und schließ ganz kurz mit ${LVUP(us[1])}. ${t}!`)}
+ if(us.length>1&&lvPh(us,us.length-1).note=='dev')out.push(`Am Ende klingt das ${us[us.length-1]} wie ${lvPh(us,us.length-1).snd}.`);
+ return out.join(' ')};
+const LVG={m:'Lips closed, hum: “mmm” – as long as needed. Never “em”.',n:'Tongue behind the top teeth, hum through the nose: “nnn”. Never “en”.',l:'Tongue tip up behind the teeth, let the voice flow: “lll”. Never “el”.',f:'Top teeth on the lower lip, blow: “fff”. Never “eff”.',s:'At the start of a syllable German s is voiced, like a buzzing bee (Sonne); at the end it hisses (Haus). Never “es”.',sch:'Round lips, hiss: “sch”. Never “es-ce-ha”.',w:'Top teeth on the lower lip, buzz: “vvv”. Never “we”.',r:'Softly at the back of the throat, like a quiet purr. Never “er”. If it is hard, start with the vowel and let the r slide in front of it.',h:'Just breathe out: “h”. Never “ha”.',j:'Like the start of “ja”. Never “jott”.',ch:'After i/e/ei/eu/consonants: hiss like an angry cat (ich). After a/o/u/au: soft snore at the back (ach).',t:'STOP sound – cannot be stretched. Quick tongue tap, no voice, and go straight into the vowel: “Ta”. Never “te”.',d:'STOP sound: tongue tap with voice, straight into the vowel. At the end of a word it sounds like t (Hund). Never “de”.',b:'STOP sound: lips pop open straight into the vowel. At the end it sounds like p. Never “be”.',p:'STOP sound: lips pop with a puff. Never “pe”.',k:'STOP sound: a little click at the back. Never “ka”.',g:'STOP sound: a voiced click at the back. At the end it sounds like k (Berg). Never “ge”.',z:'Short “ts”, then the vowel. Never “zet”.',pf:'p and f together, very quickly.',qu:'“kw”: k straight into w.',st:'At the start of a word: “sch” + “t” (Stern). In the middle or end: s + t (Nest).',sp:'At the start of a word: “sch” + “p” (Spiel).',ng:'One sound at the back of the nose (Ring). No extra g.',nk:'ng plus a short k (Bank).',a:'Mouth open. Long in “Ma”, short in “Mann”.',e:'Long e as in “See”; short as in “Ente”.',i:'Long in “Limo”, short in “Tim”.',o:'Round lips. Long in “Oma”, short in “Tom”.',u:'Lips forward. Long in “Mut”, short in “Hund”.',ei:'ONE connected vowel sound, as in Eis – never “e-i”.',ai:'Sounds like ei.',au:'ONE connected vowel sound, as in Auto – never “a-u”.',eu:'ONE connected vowel sound, as in Eule.',äu:'Sounds like eu.',ie:'One long “i” – the e is silent.',ä:'Like an open e.',ö:'Say e with round lips.',ü:'Say i with round lips.'};
 const LVP=['Wir machen das zusammen.','Ganz langsam.','Lass die Laute zusammenfließen.','Versuch es noch einmal.','Jetzt bist du dran.','Prima, du hast es selbst gelesen!','Das üben wir morgen wieder.'];
-const LVL=[['Hören: Laute zusammenziehen','Listening only: blend what you hear (no letters)'],['Lange Laute + Selbstlaut: Mmmm-a → Ma','Sustained consonant + vowel (M, L, N first)'],['Gleicher Anfang, neuer Selbstlaut: Ma – Mo','Same consonant, changing vowel'],['Gleicher Selbstlaut, neuer Anfang: Ma – La','Same vowel, changing consonant'],['Silben gemischt','Mixed syllables'],['Umgekehrt: a-m → am','Reverse syllables (vowel + consonant)'],['Kurze Laute: T-a → Ta','Short consonants (T, B, D, P, K, G)'],['Zwei Silben → ein Wort: Ma + ma → Mama','Two-syllable words'],['Drei Laute: T – To – Tor','Closed syllables / three sounds'],['Zwei Buchstaben, ein Laut: au, ei, ie …','Vowel combinations'],['sch, ch, ng, st, sp …','Consonant graphemes'],['Laute zusammen am Anfang: Tr, Kr, Schn …','Consonant clusters'],['Lange Wörter','Long words and compound words'],['Sätze und kleine Geschichten','Connected reading']];
+const LVCS=['m','l','n','f','s','w','sch'],LVCR=['r','h','j'],LVCK=['t','d','b','p','k','g','z'],LVO=['a','o','i','e','u'];
+const LVNOT=new Set(['el','em','en','ef','es','er','ex']);
+const LVREAL=new Set(['am','an','im','in','um','ab','ob','es','er','ist','mit','oma','ja']);
+const LVNAMES=new Set(['Nora','Lara','Anton','Mimi','Lina',...NM.map(([s])=>s.replace(/-/g,''))].filter(n=>!['Mama','Oma','Opa','Papa'].includes(n)));
+const LVN=[['Nora','👧','No-ra'],['Lara','👧','La-ra'],['Anton','👦','An-ton'],['Mimi','👧','Mi-mi'],['Lina','👧','Li-na'],['Tee','🍵','Tee'],['See','🏞️','See'],['Zoo','🦁','Zoo'],['Glas','🥛','Glas'],['Gras','🌱','Gras'],['Kran','🏗️','Kran'],['Knie','🦵','Knie'],['Prinz','🤴','Prinz'],['Schwan','🦢','Schwan'],['Schnee','❄️','Schnee'],['Trommel','🥁','Trom-mel'],['Tier','🐾','Tier'],['Bad','🛁','Bad']];
+const LVSENT=['Mama malt.','Oma malt.','Timo rennt.','Mia lernt.','Mona malt Mama.','Tom malt Tomaten.','Nina malt Melonen.','Lara malt Enten.','Timo nimmt Limo.','Mama malt mit Oma.','Mila lernt mit Mama.','Tom rennt mit Timo.','Nora malt Oma.','Anton rennt.','Lara lernt mit Nora.','Emil malt Tomaten.','Lena nimmt Limo.','Toni malt mit Mila.','Mara malt Lamas.','Oma nimmt Melonen.','Tim rennt mit Toni.','Lola malt mit Lena.','Mia malt Enten.','Timo malt Torten.','Nina nimmt Tomaten.','Mona rennt mit Mia.','Anton malt mit Emil.','Emil lernt mit Oma.','Nora nimmt Limo mit.','Mila malt Laternen.','Lena lernt.','Tom malt mit Mama.'];
+const LVROBO='memi leli lero liti nelo nime niri rali ralo relo riro rono rilo laro nalo momi leri lole meti rero temo teto teni neti riti rimi bafe bamo bamu bebu behu beku bepa bewu bidu bihe bihu bilu bonu bopa bopu bufa bugu buhi bume bumo buno bupi dapu daso dedu demu depu detu dihe diki dipe dobo dofo doho dolu dopi dowa dowi dufo duhe dunu duso duwi duwu fadu faho fefi fefo fego fegu fehu feke feso fewe fisu fofa folo folu fopo fopu fude fudu fuha fuhe funu fuwu gako gibo gife giki gimi goba gobe godu gofo goge gohe goru gowo gowu gufa guga guho gunu gupa guso gusu guwa hadu hafe hagu hapo hewu hibe hibo hifa hifo hili hipo hiso hofo hohu howo hufa huga hugu huha huho huku huwo kaso kawo kebo kefa kefe kega kege kegu keha kehe kemu kewu kige kiha kihe kihu kimu kire kofa kupu kuto kuwo ladu laho lanu laru ledu lefa lefi lefo lepu lewu litu lofe loku lopo lopu losu lowi lufe lufu luhu luku lunu mafo mawe mebe mebi mebu medu meho melu mepu mewi mife miwo mopi mopu mowi mube mufa mufu muhu mupi mupo muwo nafo nafu nenu nesu nibu nipi nipu niru nisu niwo nodu nohi noru nowu nufi nuge nupa nure nuro nuse nuto nuwa pamo peba pebe peki peme pemu pepu pifo pigu pilu pipu pofa pofu pomu posu puba pubu pufe pufi puki puwi puwo reho rehu reke reku repu rewo rewu rifo rifu rihi riru riwa rodu rogi rogu roha rowo rubu rufu ruhu runi rure sapu sebu sedu sefe sehi semu senu sesu sewe sewo sewu sife siho sofe sofu sogi sohe sohi sufe suhu suto sutu tafa tafu tapo tede tedu tefe tefo telu tetu tewo tidu tife tifu tipe todu tohi topu towu tume tumu tuno tunu wabo wape wato wefa weki wepe weri weti wifa wifu wohe wone wopi woro wugi wugo wuho wuko wule wuri wuta wuwa'.split(' ');
+const LVL=[['Hören: Laute zusammenziehen','Listening only: blend what you hear (no letters)'],['Lange Laute + Selbstlaut: Mmm–a → Ma','Sustained consonant + vowel (M, L, N first)'],['Gleicher Anfang, neuer Selbstlaut: Ma – Mo','Same consonant, changing vowel'],['Gleicher Selbstlaut, neuer Anfang: Ma – La','Same vowel, changing consonant'],['Silben gemischt','Mixed syllables'],['Umgekehrt: a–m → am','Reverse syllables (vowel + consonant)'],['Kurze Laute: T–a → Ta','Short (stop) consonants'],['Zwei Silben → ein Wort: Ma + ma → Mama','Two-syllable words'],['Drei Laute: T – To – Tor','Closed syllables / three sounds'],['Zwei Buchstaben, ein Laut: au, ei, ie …','Vowel combinations'],['sch, ch, ng, st, sp …','Consonant graphemes'],['Laute zusammen am Anfang: Tr, Kr, Schn …','Consonant clusters'],['Lange Wörter','Long words and compound words'],['Sätze und kleine Geschichten','Connected reading']];
 const LVF={hoeren:['Laute hören','choose'],verbinden:['Laute verbinden','slide'],rutsche:['Lautrutsche','slide'],langsam:['Langsam und schnell','slide'],anfang:['Gleicher Anfang','choose'],ende:['Gleiches Ende','choose'],vokal:['Vokal wechseln','read'],anf:['Anfang wechseln','read'],hsilbe:['Welche Silbe hörst du?','choose'],ssilbe:['Welche Silbe siehst du?','choose'],vergl:['Silben vergleichen','choose'],finden:['Silben finden','choose'],sverb:['Silben verbinden','slide'],aufbau:['Wort aufbauen','build'],abbau:['Wort abbauen','read'],pos:['Lautposition','choose'],teppich:['Silbenteppich','read'],blitz:['Blitzlesen','read'],robo:['Fantasiewörter','read'],fam:['Wortfamilien','read'],satz:['Satzbausteine','build'],treppe:['Lesetreppe','read'],mini:['Mini-Geschichten','read'],allein:['Lesen ohne Hilfe','read'],fehler:['Fehler gezielt üben','slide'],obild:['Welches Bild hörst du?','choose'],ogleich:['Gleich oder anders?','choose'],olaut:['Laute zusammenziehen (hören)','oral']};
-const LVDEF={lv:0,mode:'int',cfg:{pct:80,att:3,days:2,items:4},it:{},ses:[],tts:{},ttsOn:true,prev:null,ml:{},ld:{},unf:{},min:0};
-let LVDAY=null;const lvDay=()=>LVDAY||new Date().toLocaleDateString('sv');
-const lvB=()=>{const b=st.lvb=st.lvb&&typeof st.lvb=='object'?st.lvb:{};for(const k in LVDEF)if(!(k in b))b[k]=JSON.parse(JSON.stringify(LVDEF[k]));for(const k in LVDEF.cfg)if(!(k in b.cfg))b.cfg[k]=LVDEF.cfg[k];return b};
+const LVDEF={lv:0,mode:'int',cfg:{pct:80,att:3,days:2,items:4},it:{},ses:[],tts:{},ttsOn:true,insOn:true,prev:null,ml:{},ld:{},unf:{},min:0,ev:{},syn:{},rok:{},conf:{},sn:0,pick:null,beg:null,bdone:0};
+let LVDAY=null,LVVO=null,LVSIM=false;
+const lvDay=()=>LVDAY||new Date().toLocaleDateString('sv');
+const lvNow=()=>LVDAY?Date.parse(LVDAY+'T12:00:00')+(lvNow.k=(lvNow.k||0)+1):Date.now();
+const lvB=()=>{const b=st.lvb=st.lvb&&typeof st.lvb=='object'?st.lvb:{};for(const k in LVDEF)if(!(k in b))b[k]=JSON.parse(JSON.stringify(LVDEF[k]));for(const k in LVDEF.cfg)if(!(k in b.cfg))b.cfg[k]=LVDEF.cfg[k];
+ if(b.beg==null)b.beg=!Object.values(b.it).some(e=>e&&e.i&&e.i[0]>0);return b};
 const cap1=s=>s?s[0].toUpperCase()+s.slice(1):s;
-/* letter set: his school letters (strict) – else everything learned so far – else M A */
 const lvSet=()=>{const sx=SX();if(sx)return sx;const k=known('all');return k.size?k:learned(0)};
 const lvSK=S=>[...S].sort().join(',');
 const lvOK=(t,S)=>okW(t,S)&&!/[cqvxy]/i.test(t.replace(/ch|ck|qu/gi,''));
-/* word pool for blending: picture words + names + a few extras; no reserved assessment words, no irregular words */
 let LVWc=null;const lvWords=()=>LVWc||(LVWc=(()=>{const m=new Map();[...BANK.map(w=>[w[0],w[1],w[2]]),...NM.map(([s,e])=>[s.replace(/-/g,''),e,s]),...LVN].forEach(w=>{if(!m.has(w[0])&&!ASW.includes(w[0])&&!IRR.has(w[0])&&!NOSP.has(w[0])&&!VW.has(w[0])&&!NOAN.has(w[0])&&!/ai|y|c(?!h|k)|v|x|q(?!u)/i.test(w[0]))m.set(w[0],w)});return [...m.values()]})());
+/* picture words: concrete things only, one picture = one word (no names, no faces, no shared emoji) */
+let LVPc=null;const lvPicWords=()=>LVPc||(LVPc=(()=>{const W=lvWords(),cnt={};W.forEach(w=>cnt[w[1]]=(cnt[w[1]]||0)+1);return W.filter(w=>!LVNAMES.has(w[0])&&cnt[w[1]]==1&&!/[👧👦👩👨👵👴🧑👶]/u.test(w[1]))})());
 const lvItem=(t,tp,x={})=>({t,k:t.toLowerCase(),tp,...x});
 const lvW=(w,tp)=>lvItem(w[0],tp,{e:w[1],sy:w[2]});
 const syls=w=>(w.sy||w.t).split('-');
 const openSy=y=>{const u=lvU(y);return u.length<=2&&LVV(u[u.length-1])&&(u.length==1||!LVV(u[0]))&&u.every(x=>x.length==1)};
-const LVPc=new Map();
-const lvPool=(L,S=lvSet())=>{const key=L+'|'+lvSK(S);if(LVPc.has(key))return LVPc.get(key);const r=lvPool0(L,S);LVPc.set(key,r);return r};
+const LVPC=new Map();
+const lvPool=(L,S=lvSet())=>{const key=L+'|'+lvSK(S);if(LVPC.has(key))return LVPC.get(key);const r=lvPool0(L,S);LVPC.set(key,r);return r};
 const lvCV=(S,cs)=>cs.flatMap(c=>LVO.map(v=>cap1(c)+v)).filter(t=>lvOK(t,S)).map(t=>lvItem(t,'cv'));
 const lvPool0=(L,S)=>{const W=lvWords().filter(w=>lvOK(w[0],S)).map(w=>lvW(w,'w'));
  const sus=LVCS.filter(c=>S.has(c)),cs=sus.length?sus:LVCR.filter(c=>S.has(c));
  switch(L){
  case 0:return [...lvCV(S,[...LVCS,...LVCR]).slice(0,12),...W.filter(w=>syls(w).length==2&&syls(w).every(openSy)).slice(0,12)];
  case 1:return lvCV(S,cs);
- case 2:{const r=lvCV(S,cs);return r.filter(x=>r.filter(y=>y.k[0]==x.k[0]&&lvU(y.t)[0].toLowerCase()==lvU(x.t)[0].toLowerCase()).length>=2)}
+ case 2:{const r=lvCV(S,cs);return r.filter(x=>r.filter(y=>lvU(y.t)[0].toLowerCase()==lvU(x.t)[0].toLowerCase()).length>=2)}
  case 3:{const r=lvCV(S,[...LVCS,'r']);return r.filter(x=>r.filter(y=>y.k.slice(-1)==x.k.slice(-1)).length>=2)}
  case 4:return lvCV(S,[...LVCS,...LVCR]);
  case 5:return LVO.flatMap(v=>[...LVCS,'t','r'].map(c=>v+c)).filter(t=>!LVNOT.has(t)&&!/[aeiou]r$/.test(t)&&lvOK(t,S)).map(t=>lvItem(t,'vc',{real:LVREAL.has(t)}));
@@ -1118,283 +1162,405 @@ const lvPool0=(L,S)=>{const W=lvWords().filter(w=>lvOK(w[0],S)).map(w=>lvW(w,'w'
  case 7:return W.filter(w=>syls(w).length==2&&syls(w).every(openSy));
  case 8:return W.filter(w=>{const y=syls(w),u=lvU(w.t);return y.length<=2&&!y.every(openSy)&&u.length<=6&&u.every(x=>x.length==1||/^([bdfglmnprst])\1$/i.test(x))});
  case 9:return W.filter(w=>lvU(w.t).some(u=>/^(ei|au|eu|äu|ie|aa|ee|oo)$/i.test(u))&&syls(w).length<=2);
- case 10:return W.filter(w=>lvU(w.t).some(u=>/^(sch|ch|ck|ng|nk|pf|qu|sp|st|tz)$/i.test(u))&&syls(w).length<=2);
+ case 10:return W.filter(w=>{const u=lvU(w.t);return (u.some(x=>/^(sch|ch|ck|ng|nk|pf|qu|tz)$/i.test(x))||/^s[tp]/i.test(w.t))&&syls(w).length<=2});
  case 11:return W.filter(w=>{const u=lvU(w.t);return u.length>2&&!LVV(u[0])&&!LVV(u[1])});
  case 12:return W.filter(w=>syls(w).length>=3||w.t.length>=8);
  case 13:return [...new Set([...LVSENT,...SENTS.map(x=>plain(x[0])),...GEN.slice(0,4000).map(x=>plain(x.t))])].filter(t=>t.split(' ').length<=6&&lvOK(t,S)).slice(0,120).map(t=>lvItem(t,'s'));
  }return []};
 const lvAvail=(L,S)=>L==0||lvPool(L,S).length>=1;
-const lvCur=(S=lvSet())=>{const b=lvB();for(let L=0;L<LVL.length;L++){if(!lvAvail(L,S)||b.ml[L]||L<b.min)continue;return L}return LVL.length-1};
-/* mastery: independent (alone, adult-confirmed) ≥ pct% over ≥ att attempts on ≥ days different days */
-const lvM=(e,c=lvB().cfg)=>!!e&&e.i[1]>=c.att&&e.i[0]*100>=c.pct*e.i[1]&&(e.dy||[]).length>=c.days;
-const lvMo=(e,c=lvB().cfg)=>!!e&&e.o[1]>=c.att&&e.o[0]*100>=c.pct*e.o[1]&&(e.od||[]).length>=c.days;
-const lvE=(x,L)=>{const b=lvB(),K=(x.pv?'p:':'')+x.k;return b.it[K]||(b.it[K]={n:x.t,lv:L,g:[0,0],i:[0,0],r:[0,0],o:[0,0],f:[0,0],d:0,x:0,dy:[],od:[],h:[],due:0})};
-const lvLevelUp=S=>{const b=lvB(),c=b.cfg,L=lvCur(S);if(L>=LVL.length-1)return false;const P=lvPool(L,S),m=P.filter(x=>L==0?lvMo(b.it[x.k]):lvM(b.it[x.k])).length;
- if(m>=Math.min(c.items,P.length)&&(b.ld[L]||[]).length>=c.days&&(L==0||(b.unf[L]||0)>=1)){b.ml[L]=lvDay();return true}return false};
-/* one outcome. Only adult-confirmed outcomes and auto-checked answers count – never slider moves or "Weiter". */
-const lvRec=(x,code,a)=>{const b=lvB(),L=a&&a.L!=null?a.L:lvCur(),e=lvE(x,L),D=lvDay(),fresh=!e.h.length,first=!!a&&!(x.k in (a.tr||{}));
- const add=(arr,v)=>{if(!arr.includes(v))arr.push(v)};
+const lvTop=S=>{for(let L=LVL.length-1;L>0;L--)if(lvAvail(L,S))return L;return 0};
+/* current level = first available, not yet finished level; when everything possible with these letters is done: the highest available level (review continues; new letters unlock more) */
+const lvCur=(S=lvSet())=>{const b=lvB();for(let L=0;L<LVL.length;L++){if(!lvAvail(L,S)||b.ml[L]||L<b.min)continue;return L}return lvTop(S)};
+const lvAllDone=(S=lvSet())=>{const b=lvB();for(let L=0;L<LVL.length;L++)if(lvAvail(L,S)&&!b.ml[L]&&L>=b.min)return false;return true};
+/* ---------- evidence ---------- */
+/* mastery = the RECENT attempts (last max(att,5)) are at least pct% correct, ≥ att attempts, correct on ≥ days days.
+   Old early mistakes therefore do not block a child forever; a recent mistake does. */
+const lvWin=(e,ch,ok,c)=>{const H=(e.h||[]).filter(h=>h[1][0]==ch).slice(-Math.max(c.att,5));return H.length>=c.att&&H.filter(h=>h[1]==ok).length*100>=c.pct*H.length};
+const lvM=(e,c=lvB().cfg)=>!!e&&e.i[1]>=c.att&&(e.dy||[]).length>=c.days&&lvWin(e,'C','Ci',c);
+/* once reached, mastery is remembered for the level (the item stays in spaced repetition and comes back when due) */
+const lvMx=e=>!!e&&(!!e.mt||lvM(e)),lvMox=e=>!!e&&(!!e.mto||lvMo(e));
+const lvMo=(e,c=lvB().cfg)=>!!e&&e.o[1]>=c.att&&(e.od||[]).length>=c.days&&lvWin(e,'o','o1',c);
+const lvE=(x,L)=>{const b=lvB(),K=(x.pv?'p:':'')+x.k,e=b.it[K]||(b.it[K]={n:x.t,lv:L,g:[0,0],i:[0,0],r:[0,0],o:[0,0],f:[0,0],d:0,x:0,dy:[],od:[],h:[],due:0});['tr','dr','ch','ss'].forEach(k=>{if(e[k]==null)e[k]=k=='ss'?[]:0});return e};
+const lvEv=L=>{const b=lvB();return b.ev[L]||(b.ev[L]={ci:{},o:{},tr:0,dr:0})};
+/* level rule, adapted to the pool: enough items mastered (≤ pool size), independent work at this level on ≥ days days,
+   and transfer evidence: either a first-ever independent attempt read correctly (unfamiliar for independent reading)
+   or – when every item was already read alone – a delayed recall (read alone again on a later day). */
+const lvLevelUp=S=>{const b=lvB(),c=b.cfg,L=lvCur(S);if(lvAllDone(S))return false;const P=lvPool(L,S),ev=lvEv(L);
+ const m=P.filter(x=>L==0?lvMox(b.it[x.k]):lvMx(b.it[x.k])).length,need=Math.min(c.items,P.length),days=Object.keys(L==0?ev.o:ev.ci).length;
+ if(m>=need&&days>=c.days&&(L==0||ev.tr+ev.dr>=1)){b.ml[L]=lvDay();return true}return false};
+/* one outcome – only adult confirmations and auto-checked answers count; demos / slider / "Weiter" never do */
+const lvRec=(x,code,a)=>{const b=lvB(),L=a&&a.L!=null?a.L:lvCur(),e=lvE(x,L),D=lvDay(),first=!!a&&!(x.k in (a.tr||{})),add=(arr,v)=>{if(!arr.includes(v))arr.push(v)};
  if(code=='d'){e.d++;return}
  if(a){a.tr=a.tr||{};a.tr[x.k]=(a.tr[x.k]||0)+(/a$|0$/.test(code)?1:0)}
- if(code[0]=='C'){e.i[1]++;if(first){e.f[1]++;if(code=='Ci')e.f[0]++}if(code=='Ci'){e.i[0]++;add(e.dy,D);const n=e.h.filter(h=>h[1]=='Ci').length;e.due=Date.now()+[1,2,4,7,14,30][Math.min(n,5)]*864e5;if(fresh&&!x.pv)b.unf[L]=(b.unf[L]||0)+1}else{if(code=='Ch'){e.g[0]++;e.g[1]++}else e.x++;e.due=Date.now()}}
- if(code[0]=='B'){e.g[1]++;if(code=='Bh')e.g[0]++;else e.x++;if(e.due<Date.now()+864e5)e.due=Date.now()+864e5*(code=='Bh'?1:0)}
+ const ev=x.pv?{ci:{},o:{},tr:0,dr:0}:lvEv(L);
+ if(code[0]=='C'){const hadC=e.h.some(h=>h[1][0]=='C'),ciDays=e.h.filter(h=>h[1]=='Ci').map(h=>h[0]);e.i[1]++;if(first){e.f[1]++;if(code=='Ci')e.f[0]++}
+  if(code=='Ci'){e.i[0]++;add(e.dy,D);if(st.lvs&&st.lvs.sn)add(e.ss,st.lvs.sn);ev.ci[D]=(ev.ci[D]||0)+1;if(!hadC){e.tr++;ev.tr++}if(ciDays.some(d=>d<D)){e.dr++;ev.dr++}const n=ciDays.length;e.due=lvNow()+[1,2,4,7,14,30][Math.min(n,5)]*864e5}
+  else{if(code=='Ch'){e.ch++;e.g[0]++;e.g[1]++}else e.x++;e.due=lvNow()}}
+ if(code[0]=='B'){e.g[1]++;if(code=='Bh')e.g[0]++;else e.x++;if(!e.due||e.due>lvNow()+864e5)e.due=lvNow()+864e5}
  if(code[0]=='r'){e.r[1]++;if(code=='r1')e.r[0]++}
- if(code[0]=='o'){e.o[1]++;if(code=='o1'){e.o[0]++;add(e.od,D)}else e.x++}
- e.h.push([D,code]);if(e.h.length>30)e.h.splice(0,e.h.length-30);
- if(!x.pv){add(b.ld[L]=b.ld[L]||[],D)}
+ if(code[0]=='o'){e.o[1]++;if(code=='o1'){e.o[0]++;add(e.od,D);ev.o[D]=(ev.o[D]||0)+1}else e.x++}
+ e.h.push([D,code]);if(e.h.length>40)e.h.splice(0,e.h.length-40);if(!e.mt&&lvM(e))e.mt=D;if(!e.mto&&lvMo(e))e.mto=D;
+ if(!x.pv)add(b.ld[L]=b.ld[L]||[],D);
  if(st.lvs&&st.lvs.d==D){const s=st.lvs;s.c=s.c||{};s.c[code]=(s.c[code]||0)+1}};
-/* audio: parent recordings in IndexedDB (this device only) */
-const LVA={db:null,has:new Set(),rec:null,ok:!!window.indexedDB};
+/* ---------- audio: ONE central policy ---------- */
+const LVA={db:null,has:new Set(),ok:!!window.indexedDB,el:null};
 const lvDB=()=>new Promise((ok,no)=>{if(LVA.db)return ok(LVA.db);try{const r=indexedDB.open('lesenAudio',1);r.onupgradeneeded=()=>r.result.createObjectStore('a');r.onsuccess=()=>ok(LVA.db=r.result);r.onerror=()=>no()}catch(e){no()}});
 const lvGet=k=>lvDB().then(db=>new Promise(ok=>{const q=db.transaction('a').objectStore('a').get(k);q.onsuccess=()=>ok(q.result||null);q.onerror=()=>ok(null)})).catch(()=>null);
 const lvPut=(k,v)=>lvDB().then(db=>new Promise(ok=>{const t=db.transaction('a','readwrite'),o=t.objectStore('a');v?o.put(v,k):o.delete(k);t.oncomplete=()=>{v?LVA.has.add(k):LVA.has.delete(k);ok(true)};t.onerror=()=>ok(false)})).catch(()=>false);
 const lvLoadKeys=()=>lvDB().then(db=>{const q=db.transaction('a').objectStore('a').getAllKeys();q.onsuccess=()=>{LVA.has=new Set(q.result);if(st.tab=='verbinden')render()}}).catch(()=>{LVA.ok=false});
-let lvAud=null;const lvPlay=k=>lvGet(k).then(bl=>new Promise(ok=>{if(!bl)return ok(null);try{speechSynthesis.cancel()}catch(e){}if(lvAud){lvAud.pause()}const a=lvAud=new Audio(URL.createObjectURL(bl));a.onloadedmetadata=()=>ok(isFinite(a.duration)?a.duration:2);a.onerror=()=>ok(null);a.play().catch(()=>ok(null))}));
-/* device voice: only whole syllables (≥2 units, with a vowel), words and sentences – never a lone sound */
-const lvTTSok=t=>{const k=String(t).toLowerCase().replace(/[^a-zäöüß ]/g,'').trim(),b=lvB();return b.ttsOn&&/[aeiouäöü]/.test(k)&&lvU(k.replace(/ /g,'')).length>=2&&b.tts[k]!==0};
-const lvSay=t=>{const k=String(t).toLowerCase().replace(/[.!?]/g,'');if(LVA.has.has('y:'+k)){lvPlay('y:'+k);return 'rec'}if(!lvTTSok(t))return 'none';if(/\s/.test(k))say(t);else speak([{t:k,k:lvU(k).length<=3?'syl':'word',p:0}]);return 'tts'};
-const lvSrc=t=>{const k=String(t).toLowerCase().replace(/[.!?]/g,'');return LVA.has.has('y:'+k)?'🎙️ Elternstimme':lvTTSok(t)?(lvB().tts[k]===1?'🔈 Gerätestimme (geprüft)':'🔈 Gerätestimme (ungeprüft)'):'👄 Erwachsene sprechen vor'};
-/* ---------- task generators ---------- */
+const lvRecOK=k=>LVA.has.has(k)&&lvB().rok[k]===1;/* only APPROVED recordings are used with the child */
+const lvVoiceOK=()=>LVVO!=null?LVVO:!!voice;
+const lvKey=t=>String(t).toLowerCase().replace(/[.!?,]/g,'').trim();
+/* device voice: only when allowed globally + for blending, a German voice exists, not rejected, and never a lone sound */
+const lvTTSok=t=>{const k=lvKey(t),b=lvB();return b.ttsOn&&lvVoiceOK()&&/[aeiouäöü]/.test(k)&&lvU(k.replace(/ /g,'')).length>=2&&b.tts[k]!==0};
+/* synthetic sound model (Web Audio formant synthesis): only M/L/N + a/e/i/o, only after a parent approved it */
+const LVSY={ctx:null,cur:[],ok:!!(window.AudioContext||window.webkitAudioContext)};
+const SYV={a:[[850,90,1],[1350,110,.5],[2800,170,.25],[3800,250,.1]],e:[[420,70,1],[2300,110,.4],[2900,170,.3],[3800,250,.1]],i:[[320,60,1],[2600,120,.35],[3200,180,.3],[4000,250,.1]],o:[[460,80,1],[860,100,.6],[2700,170,.15],[3700,250,.06]]};
+const SYC={m:{f:[[270,60,1],[1050,120,.05],[2250,200,.03],[3200,250,.02]],amp:.5,lp:650},n:{f:[[270,60,1],[1650,120,.06],[2600,200,.04],[3300,250,.02]],amp:.5,lp:700},l:{f:[[360,70,1],[1250,110,.35],[2750,170,.18],[3600,250,.06]],amp:.65,lp:5000}};
+const SYT={slow:[1.3,.35,1.1],mid:[.55,.18,.55],nat:[.12,.07,.34]};
+const LVCORE=['Ma','Mi','Mo','Me','La','Li','Lo','Le','Na','Ni','No','Ne'];
+const lvSynOK=k=>LVSY.ok&&/^[mnl][aeio]$/.test(k);
+const lvSynBuild=(ctx,dest)=>{const o=ctx.createOscillator(),N=48,re=new Float32Array(N),im=new Float32Array(N);for(let n=1;n<N;n++)im[n]=1/Math.pow(n,1.1);o.setPeriodicWave(ctx.createPeriodicWave(re,im));const lp=ctx.createBiquadFilter();lp.type='lowpass';lp.Q.value=.6;const m=ctx.createGain();m.gain.value=0;
+ const fs=[0,1,2,3].map(()=>{const f=ctx.createBiquadFilter();f.type='bandpass';const g=ctx.createGain();o.connect(f);f.connect(g);g.connect(lp);return [f,g]});lp.connect(m);m.connect(dest);return {o,lp,m,fs}};
+const SYG=.22;
+const lvSynParams=(F,lpv,amp)=>({fs:F.map(([f,bw,a])=>[f,f/bw,a*Math.sqrt(f/bw)*.5]),lp:lpv,amp:amp*SYG});
+const lvSynApply=(G,P,t,how,tc)=>{const ap=(p,v)=>how=='set'?p.setValueAtTime(v,t):how=='ramp'?p.linearRampToValueAtTime(v,t):p.setTargetAtTime(v,t,tc||.04);P.fs.forEach(([f,q,g],j)=>{ap(G.fs[j][0].frequency,f);ap(G.fs[j][0].Q,q);ap(G.fs[j][1].gain,g)});ap(G.lp.frequency,P.lp)};
+const lvSynPlay=(ctx,dest,k,stage,t0)=>{const c=SYC[k[0]],v=SYV[k[1]],[dc,dt,dv]=SYT[stage],G=lvSynBuild(ctx,dest),T1=t0+dc,T2=T1+dt,T3=T2+dv,C=lvSynParams(c.f,c.lp,c.amp),V=lvSynParams(v,9000,1);
+ lvSynApply(G,C,t0,'set');lvSynApply(G,C,T1,'set');lvSynApply(G,V,T2,'ramp');
+ G.m.gain.setValueAtTime(0,t0);G.m.gain.linearRampToValueAtTime(C.amp,t0+.05);G.m.gain.setValueAtTime(C.amp,T1);G.m.gain.linearRampToValueAtTime(V.amp,T2);G.m.gain.setValueAtTime(V.amp,Math.max(T2,T3-.12));G.m.gain.linearRampToValueAtTime(0,T3);
+ G.o.frequency.setValueAtTime(215,t0);G.o.frequency.linearRampToValueAtTime(stage=='nat'?175:195,T3);G.o.start(t0);G.o.stop(T3+.05);return {G,t0,T1,T2,T3}};
+const lvCtxA=()=>{if(!LVSY.ok)return null;try{if(!LVSY.ctx)LVSY.ctx=new (window.AudioContext||window.webkitAudioContext)();if(LVSY.ctx.state=='suspended')LVSY.ctx.resume();return LVSY.ctx}catch(e){return null}};
+/* which source would give a continuous blend demo for this item */
+const lvBlendSrc=x=>{const k=lvKey(x.t||x),b=lvB();if(lvRecOK('b:'+k))return 'rec';if(lvSynOK(k)&&b.syn[k]===1)return 'syn';return 'none'};
+const lvCanHear=t=>{const k=lvKey(t);return lvRecOK('y:'+k)||lvTTSok(t)||lvSynOK(k)&&lvB().syn[k]===1};
+let LVPLAY=0;
+const lvStopAudio=()=>{LVPLAY++;try{speak([])}catch(e){}if(LVA.el){try{LVA.el.pause()}catch(e){}LVA.el=null}LVSY.cur.forEach(n=>{try{n.G.m.gain.cancelScheduledValues(0);n.G.m.gain.value=0;n.G.o.stop()}catch(e){}});LVSY.cur=[];lvLiveStop()};
+const lvPlayRec=(k,rate)=>lvGet(k).then(bl=>new Promise(ok=>{if(!bl)return ok(null);const a=LVA.el=new Audio(URL.createObjectURL(bl));if(rate){a.playbackRate=rate;a.preservesPitch=true}a.onloadedmetadata=()=>ok(isFinite(a.duration)?a.duration/(rate||1):2);a.onerror=()=>ok(null);a.play().catch(()=>ok(null))}));
+/* lvAudio(kind,text): kind 'syl' | 'word' | 'sent' | 'seg' (syllables with pauses) | 'blend' (stage slow/mid/nat).
+   Returns the source used ('rec' | 'syn' | 'tts' | 'none'). 'none' = the adult speaks. */
+const lvAudio=(kind,t,stage)=>{const k=lvKey(t),b=lvB();
+ if(kind=='blend'){const src=lvBlendSrc(t);if(src=='rec'){lvPlayRec(stage=='nat'&&LVA.has.has('y:'+k)&&lvRecOK('y:'+k)?'y:'+k:'b:'+k,stage=='mid'?1.7:0);return 'rec'}if(src=='syn'){const c=lvCtxA();if(!c)return 'none';LVSY.cur.push(lvSynPlay(c,c.destination,k,stage||'slow',c.currentTime+.05));return 'syn'}return 'none'}
+ if(kind=='seg'){const ys=String(t).split(/\s*[-…]\s*|\s+/).filter(Boolean);if(ys.length&&ys.every(y=>lvTTSok(y))){speak(ys.map(y=>({t:y.toLowerCase(),k:'syl',p:1100})));return 'tts'}return 'none'}
+ if(lvRecOK('y:'+k)){lvPlayRec('y:'+k);return 'rec'}
+ if(lvTTSok(t)){if(kind=='sent'||/\s/.test(k))say(t);else speak([{t:k,k:kind=='syl'||lvU(k).length<=3?'syl':'word',p:0}]);return 'tts'}
+ if(lvSynOK(k)&&b.syn[k]===1){const c=lvCtxA();if(c){LVSY.cur.push(lvSynPlay(c,c.destination,k,'nat',c.currentTime+.05));return 'syn'}}
+ return 'none'};
+/* interface phrases (instructions, praise): own switch; only with a German voice so nothing is read in a foreign accent */
+const lvTalk=t=>{if(LVSIM||!lvB().insOn||!lvVoiceOK())return;sayQ([t])};
+const lvSrcLabel=src=>({rec:'🎙️ Elternstimme (freigegeben)',syn:'🔉 Klangmodell (von Ihnen freigegeben)',tts:'🔈 Gerätestimme',none:'👄 Erwachsene sprechen vor'}[src]);
+/* live sound under the finger (approved model only): holding the finger keeps the long sound going */
+const LVL_={G:null,t:0};
+const lvLiveStop=()=>{if(LVL_.G){try{const c=LVSY.ctx;LVL_.G.m.gain.setTargetAtTime(0,c.currentTime,.05);const G=LVL_.G;setTimeout(()=>{try{G.o.stop()}catch(e){}},300)}catch(e){}LVL_.G=null}clearTimeout(LVL_.t)};
+const lvLive=(x,p)=>{const k=lvKey(x.t);if(lvBlendSrc(x)!='syn')return;const c=lvCtxA();if(!c)return;if(!LVL_.G){LVL_.G=lvSynBuild(c,c.destination);LVL_.G.o.frequency.value=205;LVL_.G.o.start();LVL_.k=k}
+ const C=SYC[k[0]],V=SYV[k[1]],q=p<.45?0:p>.65?1:(p-.45)/.2,lerp=(A,B)=>A.map((r,j)=>r.map((v,i)=>v+(B[j][i]-v)*q)),P=lvSynParams(lerp(C.f,V),C.lp+(9000-C.lp)*q,C.amp+(1-C.amp)*q);lvSynApply(LVL_.G,P,c.currentTime,'target',.03);LVL_.G.m.gain.setTargetAtTime(p<.02?0:P.amp,c.currentTime,.03);
+ clearTimeout(LVL_.t);LVL_.t=setTimeout(lvLiveStop,p>=.98?500:1400)};
+/* ---------- microphone: parent recordings, strictly local, stopped whenever the recording screen is left ---------- */
+const LVM={rec:null,stream:null,key:null,tok:0,timer:0,pending:false,msg:''},LVMAX=8000;
+const lvOnRecScreen=()=>st.tab=='verbinden'&&st.lvv=='p'&&document.visibilityState!='hidden';
+const lvRecBar=()=>{let el=$('lvrecbar');if(!el){el=document.createElement('div');el.id='lvrecbar';el.setAttribute('role','status');el.innerHTML='<span>● <b>Mikrofon an</b> – Aufnahme läuft (max. 8 s)</span> <button class="btn" id="lvrecstop">■ Stopp</button>';document.body.appendChild(el);el.querySelector('button').addEventListener('click',()=>lvMicStop(true))}el.hidden=!(LVM.rec||LVM.pending)};
+const lvMicStop=keep=>{LVM.tok++;clearTimeout(LVM.timer);const r=LVM.rec,s=LVM.stream;LVM.rec=null;LVM.stream=null;LVM.pending=false;if(r){r._keep=!!keep;try{if(r.state!='inactive')r.stop()}catch(e){}}if(s)s.getTracks().forEach(t=>t.stop());lvRecBar()};
+const lvMicStart=k=>{lvMicStop(false);LVM.msg='';if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder){LVM.msg='Aufnehmen geht in diesem Browser nicht. Alles funktioniert trotzdem: Sprechen Sie die Laute selbst vor.';render();return}
+ const tok=LVM.tok;LVM.pending=true;LVM.key=k;lvRecBar();render();
+ navigator.mediaDevices.getUserMedia({audio:true}).then(s=>{if(tok!==LVM.tok||!lvOnRecScreen()){s.getTracks().forEach(t=>t.stop());return}
+  LVM.pending=false;LVM.stream=s;let r;try{r=new MediaRecorder(s)}catch(e){s.getTracks().forEach(t=>t.stop());LVM.msg='Aufnahme nicht möglich.';render();return}const ch=[];LVM.rec=r;
+  r.ondataavailable=e=>{if(e.data&&e.data.size)ch.push(e.data)};r.onstop=()=>{s.getTracks().forEach(t=>t.stop());if(r._keep&&ch.length){const bl=new Blob(ch,{type:r.mimeType||'audio/webm'});lvPut(k,bl).then(()=>{lvB().rok[k]=0;save();render()})}else render()};r.onerror=()=>lvMicStop(false);
+  r.start();LVM.timer=setTimeout(()=>lvMicStop(true),LVMAX);lvRecBar();render()})
+ .catch(e=>{if(tok!==LVM.tok)return;LVM.pending=false;lvRecBar();LVM.msg=e&&e.name=='NotAllowedError'?'Kein Mikrofon-Zugriff erlaubt. Das ist in Ordnung: Alles funktioniert auch ohne Aufnahmen – sprechen Sie die Laute selbst vor.':'Kein Mikrofon gefunden. Alles funktioniert auch ohne Aufnahmen.';render()})};
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState=='hidden'){lvMicStop(false);lvStopAudio()}});
+addEventListener('pagehide',()=>{lvMicStop(false);lvStopAudio()});
+/* ---------- exercise generators ---------- */
 const lvUse=(a,ns)=>{const u=st.usec=st.usec||{};a.forEach(k=>u[ns+k]=(u[ns+k]||0)+1)};
-const lvPick=(a,n,pref)=>{const b=lvB(),u=st.usec||{},now=Date.now();return a.map(x=>{const e=b.it[(x.pv?'p:':'')+x.k];return [(pref=='due'&&e&&e.due&&e.due<=now?-50:0)+(pref=='new'&&!e?-30:0)+(pref=='easy'&&e?-(e.i[0]+e.g[0])*3:0)+(pref=='hard'&&e?-e.x*5:0)+(u['lv:'+x.k]||0)+Math.random()*.9,x]}).sort((p,q)=>p[0]-q[0]).slice(0,n).map(p=>p[1])};
+const lvPick=(a,n,pref)=>{const b=lvB(),u=st.usec||{},now=lvNow();return a.map(x=>{const e=b.it[(x.pv?'p:':'')+x.k];return [(pref=='due'&&e&&e.due&&e.due<=now?-50:0)+(pref=='new'&&!e?-30:0)+(pref=='newC'&&!(e&&e.i[1])?-30:0)+(pref=='easy'&&e?-(e.i[0]+e.g[0])*3+e.x*4:0)+(pref=='hard'&&e?-e.x*5:0)+(u['lv:'+x.k]||0)+Math.random()*.9,x]}).sort((p,q)=>p[0]-q[0]).slice(0,n).map(p=>p[1])};
 const lvTask=(f,it,m,x={})=>({f,v:LVF[f][1],m,it,i:0,p:0,s:'',h:0,tr:{},w:[],...x});
 const lvOpts=(x,pool,n,how)=>{const o=pool.filter(y=>y.k!==x.k&&(!how||how(y)));return shuffle([x,...shuffle(o).filter((y,i,A)=>A.findIndex(z=>z.k==y.k)==i).slice(0,n-1)])};
+const lvPicOK=o=>new Set(o.map(y=>y.e)).size==o.length&&new Set(o.map(y=>y.k)).size==o.length&&o.every(y=>y.e&&!LVNAMES.has(y.t));
 const lvChoose=(f,targets,pool,S)=>{const R=[];targets.forEach(x=>{let o,c,q;
- if(f=='anfang'){const f0=lvU(x.t)[0].toLowerCase();const same=pool.filter(y=>y.k!=x.k&&lvU(y.t)[0].toLowerCase()==f0),diff=pool.filter(y=>lvU(y.t)[0].toLowerCase()!=f0);if(!same.length||diff.length<2)return;const t=shuffle(same)[0];o=shuffle([t,...shuffle(diff).slice(0,2)]);c=o.indexOf(t);q={see:x.t,txt:'Welche Silbe fängt genauso an wie'}}
- else if(f=='ende'){const u=lvU(x.t),l=u[u.length-1].toLowerCase();const same=pool.filter(y=>y.k!=x.k&&lvU(y.t).slice(-1)[0].toLowerCase()==l),diff=pool.filter(y=>lvU(y.t).slice(-1)[0].toLowerCase()!=l);if(!same.length||diff.length<2)return;const t=shuffle(same)[0];o=shuffle([t,...shuffle(diff).slice(0,2)]);c=o.indexOf(t);q={see:x.t,txt:'Welche Silbe hört genauso auf wie'}}
- else if(f=='hsilbe'||f=='ssilbe'){const near=pool.filter(y=>y.k!=x.k&&(y.k[0]==x.k[0]||y.k.slice(-1)==x.k.slice(-1)));o=lvOpts(x,near.length>=2?near:pool,3);if(o.length<2)return;c=o.indexOf(x);q=f=='hsilbe'?{hear:x.t,txt:'Hör zu. Welche Silbe hörst du?'}:{see:x.t,txt:'Lies die Silbe. Welcher Lautsprecher sagt sie?',spk:1}}
+ if(f=='anfang'){const f0=lvU(x.t)[0].toLowerCase();const same=pool.filter(y=>y.k!=x.k&&lvU(y.t)[0].toLowerCase()==f0),diff=pool.filter(y=>lvU(y.t)[0].toLowerCase()!=f0);if(!same.length||diff.length<2)return;const t=shuffle(same)[0];o=shuffle([t,...shuffle(diff).slice(0,2)]);c=o.indexOf(t);q={see:x.t,txt:`Welche Silbe fängt genauso an wie ${x.t}?`}}
+ else if(f=='ende'){const u=lvU(x.t),l=u[u.length-1].toLowerCase();const same=pool.filter(y=>y.k!=x.k&&lvU(y.t).slice(-1)[0].toLowerCase()==l),diff=pool.filter(y=>lvU(y.t).slice(-1)[0].toLowerCase()!=l);if(!same.length||diff.length<2)return;const t=shuffle(same)[0];o=shuffle([t,...shuffle(diff).slice(0,2)]);c=o.indexOf(t);q={see:x.t,txt:`Welche Silbe hört genauso auf wie ${x.t}?`}}
+ else if(f=='hsilbe'||f=='ssilbe'){const near=pool.filter(y=>y.k!=x.k&&(y.k[0]==x.k[0]||y.k.slice(-1)==x.k.slice(-1)));o=lvOpts(x,near.length>=2?near:pool,3);if(o.length<2)return;if(f=='ssilbe'&&!o.every(y=>lvCanHear(y.t)))return;c=o.indexOf(x);q=f=='hsilbe'?{hear:x.t,txt:'Hör zu. Welche Silbe hörst du?'}:{see:x.t,txt:'Lies die Silbe. Welcher Lautsprecher sagt sie?',spk:1}}
  else if(f=='vergl'){const same=Math.random()<.5,y=same?x:lvOpts(x,pool.filter(z=>z.k[0]==x.k[0]||z.k.slice(-1)==x.k.slice(-1)),2).find(z=>z.k!=x.k)||lvOpts(x,pool,2).find(z=>z.k!=x.k);if(!y)return;o=[{t:'= gleich',k:'='},{t:'≠ anders',k:'≠'}];c=y.k==x.k?0:1;q={pair:[x.t,y.t],txt:'Sind die beiden Silben gleich oder anders?'}}
- else if(f=='finden'){const d=shuffle(pool.filter(y=>y.k!=x.k)).slice(0,4);if(d.length<2)return;o=shuffle([x,x,...d]);c=-1;q={see:x.t,txt:'Finde alle Silben, die so aussehen wie',all:o.map((y,i)=>y.k==x.k?i:-1).filter(i=>i>=0)}}
- else if(f=='pos'){const u=lvU(x.t),cand=u.map((v,i)=>[v.toLowerCase(),i]).filter(([v])=>!LVV(v)&&u.filter(w=>w.toLowerCase()==v).length==1);if(!cand.length)return;const [v,i]=shuffle(cand)[0];o=[{t:'⬅️ Anfang',k:'a'},{t:'⏺ Mitte',k:'m'},{t:'➡️ Ende',k:'e'}];c=i==0?0:i==u.length-1?2:1;q={see:x.t,txt:`Wo steht das ${cap1(v)}?`,mark:v}}
- else if(f=='obild'){const pics=lvWords().filter(w=>w[0]!=x.t&&w[1]!=x.e&&syls(lvW(w)).length==2);if(pics.length<2)return;const od=shuffle(pics).slice(0,2).map(w=>lvW(w,'w'));o=shuffle([x,...od]);c=o.indexOf(x);q={oral:syls(x),txt:'Hör gut zu. Welches Bild ist das?'}}
+ else if(f=='finden'){const d=shuffle(pool.filter(y=>y.k!=x.k)).slice(0,4);if(d.length<2)return;o=shuffle([x,x,...d]);c=-1;q={see:x.t,txt:`Finde alle Silben ${x.t}.`,all:o.map((y,i)=>y.k==x.k?i:-1).filter(i=>i>=0)}}
+ else if(f=='pos'){const u=lvU(x.t),cand=u.map((v,i)=>[v.toLowerCase(),i]).filter(([v])=>!LVV(v)&&u.filter(w=>w.toLowerCase()==v).length==1);if(!cand.length)return;const [v,i]=shuffle(cand)[0];o=[{t:'⬅️ Anfang',k:'a'},{t:'⏺ Mitte',k:'m'},{t:'➡️ Ende',k:'e'}];c=i==0?0:i==u.length-1?2:1;q={see:x.t,txt:`Wo steht das ${LVUP(v)}?`,mark:v}}
+ else if(f=='obild'){if(!x.e||!lvPicWords().some(w=>w[0]==x.t))return;const pics=lvPicWords().filter(w=>w[0]!=x.t&&w[1]!=x.e&&syls(lvW(w)).length==2);if(pics.length<2)return;o=[x,...shuffle(pics).slice(0,2).map(w=>lvW(w,'w'))];o=shuffle(o);if(!lvPicOK(o))return;c=o.indexOf(x);q={oral:syls(x),txt:'Hör gut zu. Welches Bild ist das?'}}
  else if(f=='ogleich'){const same=Math.random()<.5,y=same?x:shuffle(pool.filter(z=>z.k!=x.k&&z.tp==x.tp))[0];if(!y)return;o=[{t:'= gleich',k:'='},{t:'≠ anders',k:'≠'}];c=y.k==x.k?0:1;q={opair:[x.t,y.t],txt:'Hör gut zu. Klingen beide gleich?'}}
- else if(f=='hoeren'){const u=lvU(x.t)[0].toLowerCase();const ws=lvWords().filter(w=>first(w[0])==u&&!LVV(u)),ot=lvWords().filter(w=>first(w[0])!=u&&!/^[aeiouäöü]/i.test(w[0]));if(!ws.length||ot.length<2)return;const t=lvW(shuffle(ws)[0],'w');o=shuffle([t,...shuffle(ot).slice(0,2).map(w=>lvW(w,'w'))]);c=o.indexOf(t);q={snd:u,txt:'Hör den Laut. Welches Bild fängt so an?'}}
- if(o)R.push({x,o,c,q})});return R};
-/* Lesetreppe: sound → syllable → word → sentence → longer sentence (fragments are marked) */
+ else if(f=='hoeren'){const u=lvU(x.t)[0].toLowerCase();if(LVV(u))return;const P=lvPicWords(),ws=P.filter(w=>first(w[0])==u),ot=P.filter(w=>first(w[0])!=u&&!/^[aeiouäöü]/i.test(w[0]));if(!ws.length||ot.length<2)return;const t=lvW(shuffle(ws)[0],'w');o=shuffle([t,...shuffle(ot).slice(0,2).map(w=>lvW(w,'w'))]);if(!lvPicOK(o))return;c=o.indexOf(t);q={snd:u,txt:'Hör den Laut. Welches Bild fängt so an?'};x={...x,tp:'snd',k:'laut:'+u,t:LVUP(u)}}
+ if(o&&o.filter((y,i)=>i==c).length==1)R.push({x,o,c,q})});return R};
 const lvStairs=(w,S)=>{const y=syls(w),u=lvU(w.t),out=[{t:u[0],fr:1}];let acc='';y.forEach((s,i)=>{acc+=s;if(i<y.length-1)out.push({t:acc,fr:1})});out.push({t:w.t,fr:0});
  const ss=[...LVSENT,...SENTS.map(x=>plain(x[0])),...GEN.slice(0,6000).map(x=>plain(x.t))].filter(t=>new RegExp('(^|\\s)'+w.t+'(\\s|[.!?]|$)').test(t)&&lvOK(t,S)).sort((p,q)=>p.length-q.length);
  if(ss.length){out.push({t:ss[0],fr:0});const lg=ss.find(t=>t.split(' ').length>ss[0].split(' ').length);if(lg)out.push({t:lg,fr:0})}return out.map(z=>lvItem(z.t,z.t==w.t?'w':/\s/.test(z.t)?'s':'f',{fr:z.fr,real:!z.fr}))};
 const lvRobo=S=>LVROBO.filter(w=>lvOK(w,S));
 const lvFam=W=>{const g={};W.forEach(w=>{const y=syls(w);if(y.length<2)return;const k=y[y.length-1].toLowerCase();(g[k]=g[k]||[]).push(w)});const f=Object.entries(g).filter(([,a])=>a.length>=2);if(!f.length)return null;const [k,a]=shuffle(f)[0];return {k,it:shuffle(a).slice(0,4)}};
-/* the session plan – adapted to the level, the intensity and his difficulties */
-const lvSessionPlan=(mode,S=lvSet())=>{const b=lvB(),L=lvCur(S),P=lvPool(L,S),below=[];for(let l=1;l<L;l++)if(lvAvail(l,S)&&l!=5)below.push(...lvPool(l,S));
- const tasks=[],add=t=>{if(t&&t.it&&t.it.length){t.L=L;tasks.push(t)}};
- const hard=Object.entries(b.it).filter(([k,e])=>!k.startsWith('p:')&&e.x>0&&!lvM(e)&&e.due<=Date.now()+864e5&&P.concat(below).some(x=>x.k==k)).map(([k])=>P.concat(below).find(x=>x.k==k));
- const easyPool=[...below,...P].filter(x=>{const e=b.it[x.k];return e&&(e.i[0]+e.g[0])>0});
- const wordsL=L>=7&&L<13?P:lvPool(7,S).concat(lvPool(8,S));
- if(L==0){const cv=P.filter(x=>x.tp=='cv'),wd=P.filter(x=>x.tp=='w');
-  add(lvTask('olaut',lvPick(cv.length?cv:wd,2,'new'),'B'));add(wd.length?lvTask('obild',lvChoose('obild',lvPick(wd,3),wd,S),'B'):null);
-  if(mode!='wdh'){add(lvTask('ogleich',lvChoose('ogleich',lvPick(P,4),P,S),'B'));if(mode=='int'){add(lvTask('olaut',lvPick(cv.length?cv:wd,2,'hard'),'B'));add(wd.length?lvTask('obild',lvChoose('obild',lvPick(wd,2),wd,S),'B'):null)}}
-  return tasks}
- const easy=n=>lvPick(easyPool.length?easyPool:P,n,'easy');
- const PW=L==13?[...lvPool(7,S),...lvPool(8,S),...lvPool(12,S)]:P;
- const focus=lvPick(PW,3,hard.length?'due':'new');
- const fresh=P.filter(x=>!b.it[x.k]),known_=lvPick(P.filter(x=>b.it[x.k]),2,'due');
- const indep=[...known_,...lvPick(fresh,3-known_.length)].concat(lvPick(P,3)).filter((x,i,A)=>A.findIndex(y=>y.k==x.k)==i).slice(0,3);
- const chooseF=L==5?['vergl','anfang']:L>=7?['pos','anfang','ende']:['hsilbe','anfang','ende','vergl','finden','ssilbe',...(L<=4?['hoeren']:[])].filter(f=>f!='ssilbe'||lvB().ttsOn||LVA.has.size);
- const pf=fs=>{const u=st.usec||{};return fs.map(f=>[(u['lvf:'+f]||0)+Math.random()*.9,f]).sort((p,q)=>p[0]-q[0])[0][1]};
- const cpool=L>=7?PW:L==5?P:[...P,...below].filter((x,i,A)=>A.findIndex(y=>y.k==x.k)==i);
- const chooseTask=()=>{const f=pf(chooseF);lvUse([f],'lvf:');const r=lvChoose(f,lvPick(cpool,3),cpool,S);return r.length?lvTask(f,r,'B'):null};
- const slideF=L==7||L==12?'sverb':pf(['verbinden','langsam']);
- /* warm-up: an easy success */
- if(mode=='wdh'){add(lvTask(slideF,focus.slice(0,1),'B'));add(lvTask('allein',lvPick([...P,...below],3,'due'),'C'));return lvFix(tasks,S)}
- add(easyPool.length?lvTask('allein',easy(2),'C',{warm:1}):lvTask('langsam',focus.slice(0,1),'A'));
- add(lvTask(slideF,focus.slice(0,2),'B'));
- if(mode=='int')add(lvTask('rutsche',lvPick(PW,1,'hard'),'B',{man:1}));
- if(mode!='wdh'){if(L==2){const c=lvU(focus[0].t)[0].toLowerCase(),vs=P.filter(x=>lvU(x.t)[0].toLowerCase()==c),two=shuffle(vs).slice(0,2),seq=[...two,...shuffle([...two,two[Math.round(Math.random())]])];add(lvTask('vokal',seq.map(x=>({...x})),'C',{hl:'v'}))}
-  else if(L==3){const v=focus[0].k.slice(-1),cs=shuffle(P.filter(x=>x.k.slice(-1)==v)).slice(0,3);add(lvTask('anf',shuffle([...cs,...cs]).slice(0,4),'C',{hl:'c'}))}}
- add(lvTask(mode=='wdh'?'allein':pf(L==4||L==6?['allein','teppich','blitz']:['allein','blitz']),mode=='wdh'?lvPick([...P,...below],3,'due'):indep,'C'));
-const last=lvTask('allein',easy(1),'C',{warm:1});
- if(mode=='wdh'){add(last);return lvFix(tasks,S)}
- if(mode=='int'||hard.length)add(hard.length?lvTask('fehler',lvPick(hard,1,'hard'),'B',{auto:'slow'}):chooseTask());
- if(mode=='int'){add(chooseTask());
-  if(L>=4&&L<7){const r=lvRobo(S);if(r.length>=3)add(lvTask('robo',lvPick(r.map(t=>lvItem(cap1(t),'p',{robo:1})),3),'C'))}
-  if(L>=7){const w=lvPick(wordsL.filter(x=>x.tp=='w'),1)[0];if(w){const f=pf(['treppe','abbau','aufbau','fam']);
-   if(f=='treppe')add(lvTask('treppe',lvStairs(w,S),'C'));
-   else if(f=='abbau'){const y=syls(w),ls=[];for(let i=y.length;i>=1;i--)ls.push(y.slice(0,i).join(''));ls.push(lvU(w.t)[0]);add(lvTask('abbau',[...new Set(ls)].map(t=>lvItem(t,t==w.t?'w':'f',{fr:t!=w.t})),'C'))}
-   else if(f=='fam'){const fm=lvFam(wordsL.filter(x=>x.tp=='w'));if(fm)add(lvTask('fam',fm.it,'C',{hlEnd:fm.k}));else add(lvTask('aufbau',[w],'B'))}
-   else add(lvTask('aufbau',[w],'B'))}}
-  if(L>=7){const s=lvPool(13,S);if(s.length){if(Math.random()<.5){const ms=miniStory(S);if(ms&&ms.lines)add(lvTask('mini',ms.lines.slice(0,4).map(t=>lvItem(plain(t),'s')),'C'));else add(lvTask('satz',lvPick(s.filter(x=>x.t.split(' ').length<=4),1),'B'))}else add(lvTask('satz',lvPick(s.filter(x=>x.t.split(' ').length<=4),1),'B'))}}}
- add(last);return lvFix(tasks,S)};
+/* oral and hearing tasks need usable audio – or they are run by the adult (parent-guided), never silently */
 const lvFix=(tasks,S)=>{const t=tasks.filter(a=>a&&a.it&&a.it.length);lvUse(t.flatMap(a=>a.it.map(x=>x.x?x.x.k:x.k)),'lv:');lvUse(t.map(a=>a.f),'lvf:');return t};
-/* preview sound (🌱): only listening first, never in the level/mastery figures */
+/* ---------- standard session (about 3–5 min) ---------- */
+const lvSessionPlan=(mode,S=lvSet())=>{const b=lvB(),L=lvCur(S),P=lvPool(L,S),below=[];for(let l=1;l<L;l++)if(lvAvail(l,S)&&l!=5)below.push(...lvPool(l,S));
+ const tasks=[],add=t=>{if(t&&t.it&&t.it.length){t.L=t.L??L;tasks.push(t)}},now=lvNow();
+ const all=[...P,...below].filter((x,i,A)=>A.findIndex(y=>y.k==x.k)==i);
+ const hard=all.filter(x=>{const e=b.it[x.k];return e&&e.x>0&&!lvM(e)&&e.due<=now+864e5});
+ const easyPool=all.filter(x=>{const e=b.it[x.k];return e&&(e.i[0]+e.g[0])>0&&e.i[0]>=e.x});
+ const pk=b.pick&&all.find(x=>x.k==b.pick);
+ if(L==0){const cv=P.filter(x=>x.tp=='cv'),wd=P.filter(x=>x.tp=='w');
+  add(lvTask('olaut',lvPick(cv.length?cv:wd,2,'new'),'B'));const ob=wd.length?lvChoose('obild',lvPick(wd,4),wd,S).slice(0,3):[];add(ob.length?lvTask('obild',ob,'B'):null);
+  if(mode!='wdh'){add(lvTask('ogleich',lvChoose('ogleich',lvPick(P,3),P,S),'B'));if(mode=='int')add(lvTask('olaut',lvPick(cv.length?cv:wd,2,'hard'),'B'))}
+  return lvFix(tasks,S)}
+ const PW=L==13?[...lvPool(7,S),...lvPool(8,S),...lvPool(12,S)]:P;
+ const focus=pk?[pk,...lvPick(PW.filter(x=>x.k!=pk.k),2,hard.length?'due':'new')]:lvPick(PW,3,hard.length?'due':'new');
+ /* independent attempts: items never read alone first (transfer), then due ones; previously heard/guided items stay eligible */
+ /* small working set: items of this level started but not yet secure come first (max 3 at a time); one new item only when
+    fewer than 3 are in work; a secure item that is due for review fills the rest. Heard/guided items stay eligible. */
+ const mx=x=>lvMx(b.it[x.k]),work=P.filter(x=>b.it[x.k]&&b.it[x.k].i[1]&&!mx(x)),fresh=P.filter(x=>!(b.it[x.k]&&b.it[x.k].i[1]));
+ const wk=lvPick(work,3,'due'),nw=wk.length<3?lvPick(fresh,1):[],rev=lvPick(all.filter(x=>mx(x)&&b.it[x.k].due<=now),1,'due');
+ const indep=[...nw,...wk,...rev,...lvPick(P.filter(x=>!mx(x)),3),...lvPick(P,3)].filter((x,i,A)=>A.findIndex(y=>y.k==x.k)==i).slice(0,3);
+ const usedE=new Set();const easy=n=>{const r=lvPick((easyPool.length?easyPool:P).filter(x=>!usedE.has(x.k)&&!indep.some(y=>y.k==x.k)),n,'easy');const out=r.length?r:lvPick(easyPool.length?easyPool:P,n,'easy');out.forEach(x=>usedE.add(x.k));return out};
+ const pf=fs=>{const u=st.usec||{};return fs.map(f=>[(u['lvf:'+f]||0)+Math.random()*.9,f]).sort((p,q)=>p[0]-q[0])[0][1]};
+ const slideF=L==7||L==12?'sverb':'verbinden';
+ if(mode=='wdh'){add(lvTask(slideF,focus.slice(0,1),'B'));add(lvTask('allein',lvPick(all,3,'due'),'C'));return lvFix(tasks,S)}
+ /* 30 s familiar success · 60 s guided · 60 s finger · 60 s alone · (one varied task) · 30 s success */
+ add(easyPool.length?lvTask('allein',easy(1),'C',{warm:1}):lvTask('langsam',focus.slice(0,1),'A'));
+ add(lvTask(hard.length&&!pk?'fehler':slideF,hard.length&&!pk?lvPick(hard,1,'hard'):focus.slice(0,2),'B',hard.length&&!pk?{auto:'slow'}:{}));
+ if(mode=='int')add(lvTask('rutsche',focus.slice(0,1),'B',{man:1}));
+ add(lvTask(L==4||L==6?pf(['allein','teppich']):'allein',indep,'C'));
+ if(mode=='int'){let v=null;
+  if(L==2){const c=lvU(focus[0].t)[0].toLowerCase(),vs=P.filter(x=>lvU(x.t)[0].toLowerCase()==c),two=shuffle(vs).slice(0,2);if(two.length==2)v=lvTask('vokal',shuffle([...two,...two]),'C',{hl:'v'})}
+  else if(L==3){const vv=focus[0].k.slice(-1),cs=shuffle(P.filter(x=>x.k.slice(-1)==vv)).slice(0,2);if(cs.length==2)v=lvTask('anf',shuffle([...cs,...cs]),'C',{hl:'c'})}
+  else if(L>=7&&L<13){const w=lvPick(PW.filter(x=>x.tp=='w'),1)[0];if(w){const f=pf(['treppe','abbau','aufbau']);if(f=='treppe')v=lvTask('treppe',lvStairs(w,S),'C');else if(f=='abbau'){const y=syls(w),ls=[];for(let i=y.length;i>=1;i--)ls.push(y.slice(0,i).join(''));ls.push(lvU(w.t)[0]);v=lvTask('abbau',[...new Set(ls)].map(t=>lvItem(t,t==w.t?'w':'f',{fr:t!=w.t})),'C')}else v=lvTask('aufbau',[w],'B')}}
+  else if(L==13){const s=P.filter(x=>x.t.split(' ').length<=4);v=Math.random()<.5?lvTask('satz',lvPick(s,1),'B'):(()=>{const ms=miniStory(S);return ms&&ms.lines?lvTask('mini',ms.lines.slice(0,3).map(t=>lvItem(plain(t),'s')),'C'):lvTask('satz',lvPick(s,1),'B')})()}
+  else{const cf=L==5?['vergl','anfang']:['hsilbe','anfang','ende','vergl','finden','hoeren','ssilbe'];const cp=L==5?P:all;for(let k=0;k<4&&!v;k++){const f=pf(cf);lvUse([f],'lvf:');const r=lvChoose(f,lvPick(cp,4),cp,S).slice(0,3);if(r.length)v=lvTask(f,r,'B')}if(!v&&L>=4){const r=lvRobo(S);if(r.length>=3)v=lvTask('robo',lvPick(r.map(t=>lvItem(cap1(t),'p',{robo:1})),3),'C')}}
+  add(v)}
+ add(lvTask('allein',easy(1),'C',{warm:1}));return lvFix(tasks,S)};
+/* ---------- 🌱 Ganz langsam anfangen: one small step at a time ---------- */
+const LVBEG=[['Ma'],['Mi'],['Mo','Me'],['La','Li','Lo','Le'],['Na','Ni','No','Ne'],['am','im','an','in'],['Mama','Oma','Mimi','Lina','Mona','Lama']];
+const lvBegSeq=S=>{const sus=LVCS.filter(c=>S.has(c)),vo=['a','i','o','e','u'].filter(v=>S.has(v));if(!sus.length||!vo.length)return [];
+ /* the M/L/N plan when possible; otherwise the same shape with the first permitted sustainable consonants and vowels */
+ const c3=['m','l','n'].filter(c=>S.has(c)),cs=[...c3,...sus.filter(c=>!c3.includes(c))].slice(0,3),seq=[];
+ cs.forEach((c,ci)=>{const vs=ci==0?vo:vo;vs.forEach(v=>seq.push({t:cap1(c)+v,st:ci==0?(v==vo[0]?1:v==vo[1]?2:3):ci+3,L:1}))});
+ ['a','i'].forEach(v=>['m','n'].forEach(c=>{const t=v+c;if(S.has(v)&&S.has(c)&&!LVNOT.has(t))seq.push({t,st:6,L:5})}));
+ const W=lvPool(7,S).map(x=>x.t),want=LVBEG[6].filter(w=>W.includes(w)||lvOK(w,S)&&lvWords().some(x=>x[0]==w));
+ [...want,...W.filter(w=>!want.includes(w)&&!LVNAMES.has(w))].slice(0,6).forEach(w=>{const ww=lvWords().find(x=>x[0]==w);if(ww)seq.push({t:w,st:7,L:7,w:ww})});
+ return seq.map(s=>s.w?{...lvW(s.w,'w'),st:s.st,L:s.L}:{...lvItem(s.t,s.L==5?'vc':'cv',{real:LVREAL.has(s.t)}),st:s.st,L:s.L})};
+/* secure in beginner mode: read alone in two different sessions (for the very first 4 items), later twice in one session; last attempt correct */
+const lvSecure=(x,idx)=>{const e=lvB().it[x.k];if(!e)return false;const C=e.h.filter(h=>h[1][0]=='C');if(!C.length||C[C.length-1][1]!='Ci')return false;return idx<4?(e.ss||[]).length>=2:e.i[0]>=2};
+/* the beginner step never goes backwards: once secure, an item stays reached (and keeps coming back as a familiar item) */
+const lvBegState=S=>{const seq=lvBegSeq(S),b=lvB(),reached=b.bk||(b.bk={});let n=0;while(n<seq.length&&(reached[seq[n].k]||lvSecure(seq[n],n))){if(!reached[seq[n].k])reached[seq[n].k]=lvDay();n++}return {seq,n,done:n>=seq.length,focus:seq[n],known:seq.slice(0,n),stage:seq[n]?seq[n].st:8}};
+const lvBegPlan=S=>{const b=lvB(),B=lvBegState(S);if(B.done||!B.seq.length){return null}
+ const pk=b.pick&&B.seq.slice(0,B.n+1).find(x=>x.k==b.pick),f=pk||B.focus,K=B.known.filter(x=>x.k!=f.k),L=f.L,tasks=[],add=t=>{if(t&&t.it&&t.it.length){t.L=t.L??L;tasks.push(t)}};
+ const e=b.it[f.k],recentBad=e?e.h.slice(-4).filter(h=>/a$/.test(h[1])).length:0,struggle=recentBad>=2;
+ const easy=n=>lvPick(K,n,'easy'),fam=K.length?easy(1):[];
+ const slide=f.tp=='w'?'sverb':'verbinden';
+ if(fam.length)add(lvTask('allein',fam,'C',{warm:1,L:fam[0].L}));
+ add(lvTask('langsam',[f],'A'));
+ add(lvTask('rutsche',[f],'B',{man:1}));
+ add(lvTask(slide,[f],'B'));
+ add(lvTask('allein',struggle?[f]:[f,...(K.length?easy(1):[])],struggle?'B':'C'));
+ /* a short interruption, then the same item again */
+ const same=K.find(y=>y.tp==f.tp&&y.k.slice(-1)==f.k.slice(-1)&&y.k[0]!=f.k[0]);
+ if(same&&f.tp=='cv')add(lvTask('anf',shuffle([f,same,f,same]).map(x=>({...x})),'C',{hl:'c'}));
+ else if(K.length&&f.tp=='cv'){const r=lvChoose('vergl',[f],[f,...K],S);add(r.length?lvTask('vergl',r,'B'):null)}
+ else add(lvTask('olaut',[f],'B'));
+ add(lvTask('allein',[{...f}],struggle?'B':'C',{later:1}));
+ add(lvTask(fam.length?'allein':slide,fam.length?easy(1):[f],fam.length?'C':'B',{warm:1}));
+ return lvFix(tasks,S)};
+const lvBegFinish=S=>{const b=lvB();if(b.bdone)return false;const B=lvBegState(S);if(!B.seq.length||!B.done)return false;b.bdone=lvDay();[0,1,2,3,4,5].forEach(l=>{if(!b.ml[l])b.ml[l]=lvDay()});b.ml[7]=b.ml[7]||0;return true};
+const lvBegOn=()=>{const b=lvB();return !!b.beg&&!b.bdone&&lvBegSeq(lvSet()).length>0};
+/* 🌱 preview sound: listening first, never in level/mastery figures */
 const LVPV=['u','f','s','au','ei','sch','eu','ie'];
 const lvPreviewPlan=()=>{const b=lvB(),p=b.prev;if(!p)return [];const S=new Set(lvSet());S.add(p.u);const it=lvCV(S,[...LVCS,...LVCR,...LVCK]).filter(x=>lvU(x.t).some(u=>(GM[u.toLowerCase()]||u.toLowerCase())==p.u)).map(x=>({...x,pv:1}));
  const W=lvWords().filter(w=>lvOK(w[0],S)&&[...req(w[0])].includes(p.u)).map(w=>({...lvW(w,'w'),pv:1}));const pool=(it.length?it:W).slice(0,8);if(!pool.length)return [];
  const t=[lvTask('langsam',lvPick(pool,2),'A',{pv:1})];if(p.ph)t.push(lvTask('verbinden',lvPick(pool,2),'B',{pv:1}));return t};
+const lvFehlerPlan=S=>{const b=lvB(),E=Object.entries(b.it).filter(([k,e])=>!k.includes(':')&&e.x>0&&!lvM(e)).sort((p,q)=>q[1].x-p[1].x).slice(0,3);if(!E.length)return [];const all=[];for(let l=1;l<LVL.length;l++)all.push(...lvPool(l,S));lvBegSeq(S).forEach(x=>all.push(x));
+ const it=E.map(([k,e])=>all.find(x=>x.k==k)).filter(x=>x&&lvOK(x.t,S));if(!it.length)return [];const L=lvCur(S);return [lvTask('langsam',it.slice(0,2),'A'),lvTask('verbinden',it,'B'),lvTask('allein',shuffle(it),'C')].map(t=>({...t,L}))};
+const lvSchoolStep=set=>{const S=new Set(set);if(lvBegOn()){const B=lvBegState(S);if(B.focus){const it=[B.focus];return [{k:'lvx',a:{...lvTask(B.focus.tp=='w'?'sverb':'verbinden',it,'B'),L:B.focus.L},done:false}]}}
+ let L=lvCur(S);if(L==0)L=1;const P=lvPool(L,S).length?lvPool(L,S):lvPool(1,S).length?lvPool(1,S):lvPool(4,S);if(!P.length)return [];const it=lvPick(P,2,'due');lvUse(it.map(x=>x.k),'lv:');return [{k:'lvx',a:{...lvTask(L==7||L==12?'sverb':'verbinden',it,'B'),L},done:false}]};
 /* ---------- view ---------- */
-const lvUnits=(x,a)=>{const u=a&&a.v=='slide'&&a.f=='sverb'?syls(x):lvU(x.t);return u};
-const lvTrack=(x,a)=>{const u=lvUnits(x,a);return `<div class="lvtrack" id="lvt" data-lv="tap" role="button" tabindex="0" aria-label="Tippen: weiter verbinden" style="--p:${a.p||0}">${u.map((y,j)=>`<span class="lu ${a.f=='sverb'?'c'+(j%2):lvCls(y)}" data-j="${j}"><b>${esc(y)}</b><i class="tl"></i></span>`).join('')}</div>`};
-const lvCue=x=>{const u=lvU(x.t);return u.map(y=>{const c=lvCls(y),l=y.toLowerCase();return c=='uk'?y+'⚡':c=='uv'?y+l.slice(-1).repeat(2):y+l.slice(-1).repeat(3)}).join('')};
+const lvUnits=(x,a)=>a&&a.f=='sverb'?syls(x):lvU(x.t);
+const lvTrack=(x,a)=>{const u=lvUnits(x,a),us=lvU(x.t);return `<div class="lvtrack" id="lvt" data-lv="tap" role="button" tabindex="0" aria-label="Tippen: weiter verbinden" style="--p:${a.p||0}">${u.map((y,j)=>`<span class="lu ${a.f=='sverb'?'c'+(j%2):lvCls(y,us,j)}" data-j="${j}"><b>${esc(y)}</b><i class="tl"></i></span>`).join('')}</div>`};
 const lvAdult=(a,x)=>{const C=a.m=='C';return `<div class="lvadult"><p><b>👪 Für Erwachsene:</b> ${C?'Hat er es allein gelesen?':'Habt ihr es zusammen geschafft?'}</p><div class="row" style="margin:6px 0 0">${C?`<button class="btn ok" data-lv="out" data-v="i" ${a.h?'disabled title="Nach Hilfe zählt es als „mit Hilfe“"':''}>✓ Selbstständig richtig</button><button class="btn" data-lv="out" data-v="h">🤝 Mit Hilfe richtig</button>`:`<button class="btn ok" data-lv="out" data-v="h">✓ Zusammen geschafft</button>`}<button class="btn" data-lv="out" data-v="a">↻ Noch einmal üben</button></div>${a.h&&C?'<p class="hint" style="margin:4px 0 0">Hilfe benutzt – zählt als „mit Hilfe“.</p>':''}</div>`};
 const lvHL=(x,a)=>{const u=lvU(x.t);if(a.hl=='v')return u.map(y=>LVV(y)?`<span class="lvhl">${esc(y)}</span>`:esc(y)).join('');if(a.hl=='c')return u.map((y,j)=>j==0?`<span class="lvhl">${esc(y)}</span>`:esc(y)).join('');if(a.hlEnd){const y=syls(x),l=y.pop();return esc(y.join(''))+`<span class="lvhl">${esc(l)}</span>`}return esc(x.t)};
-const lvIns=a=>{const x=a.it[a.i];return {slide:a.m=='A'?'Hör zu und schau: Die Laute rutschen zusammen.':a.man?'Zieh mit dem Finger: Lass die Laute zusammenfließen.':'Wir lesen zusammen: Zieh die Laute zusammen – ohne Pause.',read:a.m=='C'?(a.f=='robo'?'Das ist die Sprache der kleinen Roboter. Kannst du sie lesen?':a.f=='treppe'?'Lesetreppe: Lies Stufe für Stufe.':a.f=='blitz'?'Blitzlesen: Schau gut hin und lies.':'Jetzt bist du dran. Lies allein.'):'Lies mit.',choose:(a.it[a.i]?.q?.txt)||'',build:'Bau es aus den Teilen. Dann lies es.',oral:'Hör gut zu. Was wird daraus?'}[a.v]};
+const lvIns=a=>{return {slide:a.m=='A'?'Hör zu und schau: Die Laute rutschen zusammen.':a.man?'Zieh mit dem Finger: Lass die Laute zusammenfließen.':'Wir lesen zusammen: Zieh die Laute zusammen – ohne Pause.',read:a.m=='C'?(a.f=='robo'?'Das ist die Sprache der kleinen Roboter. Kannst du sie lesen?':a.f=='treppe'?'Lesetreppe: Lies Stufe für Stufe.':a.f=='blitz'?'Blitzlesen: Schau gut hin und lies.':'Jetzt bist du dran. Lies allein.'):'Wir lesen zusammen.',choose:(a.it[a.i]?.q?.txt)||'',build:'Bau das Wort. Dann lies es.',oral:'Hör gut zu. Was wird daraus?'}[a.v]};
+const lvCueBox=(x,a)=>{const src=a.f=='sverb'?'':lvBlendSrc(x),cue=a.f=='sverb'?'Erst jede Silbe, dann zusammen: '+esc(syls(x).join(' – '))+' → '+esc(x.t):`👄 ${esc(lvCue(x))} → <b>${esc(x.t)}</b>`;
+ return `<p class="lvcue" id="lvcue">${cue}<br><small>${a.f=='sverb'?'':src=='none'?'👄 <b>Erwachsene zeigen es vor:</b> lange Laute halten und ohne Pause weitergleiten, ⚡ kurze Laute nur antippen. (Noch keine freigegebene Aufnahme für diese Silbe.)':lvSrcLabel(src)}</small></p><p class="lvtip">${esc(lvTip(x))}</p>`};
 const lvTV=(a,top='',les)=>{if(!a)return '';if(a.i>=a.it.length)return `<div class="done"><div class="bigstars">🔗</div><h2>${a.f=='fehler'?'Wir haben es zusammen geübt.':'Prima!'}</h2></div>${les?'':'<div class="row"><button class="nextbtn" data-lv="tnext">Weiter ▶</button></div>'}`;
  const x=a.it[a.i],cnt=`<p class="count" style="text-align:center;margin:0">${LVF[a.f][0]} · ${a.i+1} von ${a.it.length}${a.pv?' · 🌱 neuer Laut':''}</p>`,msg=a.msg?`<p class="lvmsg">${esc(a.msg)}</p>`:'';
- if(a.v=='slide'){const item=x;const rd=a.s=='read';
-  return top+cnt+msg+(rd?`<div class="lvread">${esc(item.t)}</div>${lvAdult(a,item)}`:`${lvTrack(item,a)}
-  <input type="range" id="lvr" class="lvfinger" min="0" max="100" step="1" value="${Math.round((a.p||0)*100)}" aria-label="Finger-Rutsche: Laute verbinden">
-  <p class="lvcue">${a.f=='sverb'?'Erst jede Silbe, dann zusammen: '+esc(syls(item).join(' – '))+' → '+esc(item.t):`👄 Lange Laute halten, kurze Laute ⚡ gleich weiter: <b>${esc(lvCue(item))}</b> → <b>${esc(item.t)}</b>`}<br><small>${lvSrc(item.t)}${LVA.has.has('b:'+item.k)?' · 🎙️ langsam aufgenommen':''}</small></p>
-  <div class="lvctl"><button class="btn" data-lv="slow">🐢 Ganz langsam</button><button class="btn" data-lv="demo">▶️ Zeig es mir</button><button class="btn ${a.man?'ok':''}" data-lv="man">👆 Ich ziehe selbst</button><button class="btn" data-lv="again">🔊 Noch einmal</button>${a.m=='A'?`<button class="btn go" data-lv="nexti">✓ Geschafft</button>`:`<button class="btn go" data-lv="ich">👄 Jetzt lese ich</button>`}</div>`)}
+ const ctl=(read)=>`<div class="lvctl"><button class="btn" data-lv="slow">🐢 Ganz langsam</button><button class="btn" data-lv="demo">▶️ Zeig es mir</button><button class="btn ${a.man?'ok':''}" data-lv="man">👆 Ich ziehe selbst</button><button class="btn" data-lv="step" aria-label="Ein Stück weiter">👉 Ein Stück weiter</button><button class="btn" data-lv="again">🔊 Noch einmal</button>${read}</div>`;
+ if(a.v=='slide'){const rd=a.s=='read';
+  return top+cnt+msg+(rd?`<div class="lvread">${esc(x.t)}</div>${lvAdult(a,x)}`:`${lvTrack(x,a)}<input type="range" id="lvr" class="lvfinger" min="0" max="100" step="1" value="${Math.round((a.p||0)*100)}" aria-label="Finger-Rutsche: Laute verbinden">${lvCueBox(x,a)}${ctl(a.m=='A'?`<button class="btn go" data-lv="nexti">✓ Geschafft</button>`:`<button class="btn go" data-lv="ich">👄 Jetzt lese ich</button>`)}`)}
  if(a.v=='read'){const C=a.m=='C',sub=a.s=='help';
   const prev=a.f=='treppe'||a.f=='abbau'?`<div class="lvstairs">${a.it.slice(0,a.i).map((y,j)=>`<div style="margin-left:${j*18}px">${esc(y.t)} ${y.fr?'<small class="hint">🧩 Teil</small>':''} ✓</div>`).join('')}</div>`:'';
-  return top+cnt+msg+prev+(sub?lvTrack(x,{...a,v:'slide',f:'verbinden'})+`<input type="range" id="lvr" class="lvfinger" min="0" max="100" value="${Math.round((a.p||0)*100)}" aria-label="Finger-Rutsche"><div class="lvctl"><button class="btn" data-lv="slow">🐢 Ganz langsam</button><button class="btn" data-lv="demo">▶️ Zeig es mir</button><button class="btn go" data-lv="ich">👄 Jetzt lese ich</button></div>`
-   :`<div class="lvread ${a.f=='blitz'&&a.flash?'lvgone':''} ${x.tp=='s'?'lvsent':''}" ${a.f=='treppe'||a.f=='abbau'?`style="margin-left:${Math.min(a.i*18,120)}px"`:''}>${C?lvHL(x,a):lvU(x.t).map(y=>`<span class="${lvCls(y)}">${esc(y)}</span>`).join('')}</div>${x.fr?'<p class="hint" style="text-align:center;margin:0">🧩 Das ist nur ein Teil – kein ganzes Wort.</p>':x.tp=='vc'||x.robo?`<p class="hint" style="text-align:center;margin:0">${x.real?'📖 echtes Wort':'🔤 Übungssilbe'}</p>`:''}
-   <div class="lvctl">${a.f=='blitz'&&a.flash?'<button class="btn" data-lv="show">👀 Nochmal zeigen</button>':''}${x.tp!='s'?`<button class="btn" data-lv="help">🆘 Hilf mir</button>`:`<button class="btn" data-lv="again">🔊 Vorlesen (Hilfe)</button>`}${!C?`<button class="btn" data-lv="again">🔊 Anhören</button>`:''}</div>`+lvAdult(a,x))}
- if(a.v=='choose'){const r=x,q=r.q;let pr='';
-  if(q.see)pr=`<div class="lvread">${q.mark?lvU(q.see).map(y=>y.toLowerCase()==q.mark?`<span>${esc(y)}</span>`:esc(y)).join(''):esc(q.see)}</div>`;
+  return top+cnt+msg+prev+(sub?lvTrack(x,{...a,f:'verbinden'})+`<input type="range" id="lvr" class="lvfinger" min="0" max="100" value="${Math.round((a.p||0)*100)}" aria-label="Finger-Rutsche">${lvCueBox(x,{...a,f:'verbinden'})}${ctl('<button class="btn go" data-lv="ich">👄 Jetzt lese ich</button>')}`
+   :`<div class="lvread ${a.f=='blitz'&&a.flash?'lvgone':''} ${x.tp=='s'?'lvsent':''}" ${a.f=='treppe'||a.f=='abbau'?`style="margin-left:${Math.min(a.i*18,120)}px"`:''}>${C?lvHL(x,a):lvU(x.t).map((y,j,A)=>`<span class="${lvCls(y,A,j)}">${esc(y)}</span>`).join('')}</div>${x.fr?'<p class="hint" style="text-align:center;margin:0">🧩 Das ist nur ein Teil – kein ganzes Wort.</p>':x.tp=='vc'||x.robo?`<p class="hint" style="text-align:center;margin:0">${x.real?'📖 echtes Wort':'🔤 Übungssilbe'}</p>`:''}
+   <div class="lvctl">${a.f=='blitz'&&a.flash?'<button class="btn" data-lv="show">👀 Nochmal zeigen</button>':''}${x.tp!='s'?`<button class="btn" data-lv="help">🆘 Hilf mir</button>`:''}${!C||x.tp=='s'?`<button class="btn" data-lv="again">🔊 ${C?'Vorlesen (Hilfe)':'Anhören'}</button>`:''}</div>`+lvAdult(a,x))}
+ if(a.v=='choose'){const r=x,q=r.q;let pr='';const done=a.s=='ok';
+  if(q.see)pr=`<div class="lvread">${q.mark?lvU(q.see).map(y=>y.toLowerCase()==q.mark?`<span class="lvhl">${esc(y)}</span>`:esc(y)).join(''):esc(q.see)}</div>`;
   if(q.pair)pr=`<div class="lvread">${esc(q.pair[0])} <span class="hint">–</span> ${esc(q.pair[1])}</div>`;
-  if(q.hear||q.oral||q.opair||q.snd)pr=`<div class="row"><button class="say" data-lv="cplay" style="font-size:30px;padding:16px 34px">🔊 Anhören</button></div><p class="lvcue"><small>${q.snd?(LVA.has.has('s:'+q.snd)?'🎙️ Elternstimme':`👄 Erwachsene sprechen den Laut lang vor: „${esc(lvCue({t:q.snd}))}“ (nicht „${esc(cap1(q.snd))}“ als Buchstabenname)`):q.hear?lvSrc(q.hear)+(lvSay0(q.hear)?'':` – bitte leise vorsprechen: „${esc(q.hear)}“`):lvB().ttsOn?'🔈 Gerätestimme, mit Pausen zwischen den Silben':'👄 Erwachsene sprechen mit Pausen vor'}</small></p>`;
-  const done=a.s=='ok';
+  if(q.hear||q.oral||q.opair||q.snd){const txt=q.snd?lvU(q.snd).map((u,j,A)=>lvPh(A,j).snd).join(''):q.hear||(q.oral?q.oral.join(' … '):q.opair.join('  /  '));const can=q.snd?lvRecOK('s:'+q.snd):q.hear?lvCanHear(q.hear):q.oral?q.oral.every(y=>lvTTSok(y)):q.opair.every(y=>lvTTSok(y));
+   pr=can?`<div class="row"><button class="say" data-lv="cplay" style="font-size:30px;padding:16px 34px">🔊 Anhören</button></div>`:`<div class="pic" style="font-size:60px">👂</div><div class="lvadult"><p><b>👪 Für Erwachsene – vorsprechen, nicht zeigen:</b> „${esc(txt)}“${q.snd?' (den Laut, nicht den Buchstabennamen)':q.oral?' (mit kleinen Pausen)':''}</p></div>`}
   return top+cnt+msg+`${pr}<div class="opts3 ${r.o[0]&&r.o[0].e&&(q.oral||q.snd)?'':'words'}">${r.o.map((y,j)=>`<button data-lv="ch" data-j="${j}" class="${(done&&(j==r.c||(q.all||[]).includes(j)))||(a.got||[]).includes(j)?'ok':a.w.includes(j)?'no':''}">${q.oral||q.snd?`<span style="font-size:60px">${y.e}</span>`:q.spk?(a.sel===j?'✓ ':'')+'🔊 '+(j+1):esc(y.t)}</button>`).join('')}</div>${q.spk&&!done?'<p class="hint" style="text-align:center">Einmal tippen: anhören. Noch einmal tippen: Das ist es!</p>':''}${done?`<div class="row"><button class="nextbtn" data-lv="nexti">Weiter ▶</button></div>`:''}`}
  if(a.v=='build'){const units=x.tp=='s'?x.t.replace(/[.!?]$/,'').split(' '):x.tp=='w'?syls(x):lvU(x.t);a.tiles=a.tiles||shuffle(units.map((t,j)=>({t,j})));a.used=a.used||[];
   if(a.s=='read')return top+cnt+msg+`<div class="lvread ${x.tp=='s'?'lvsent':''}">${esc(x.t)}</div>`+lvAdult(a,x);
-  return top+cnt+msg+`<div class="slots">${units.map((t,j)=>`<span class="${j<a.used.length?'f':''}">${j<a.used.length?esc(units[j]):''}</span>`).join('')}</div><div class="tiles">${a.tiles.map((t,j)=>`<button data-lv="tile" data-j="${j}" ${a.used.includes(j)?'disabled':''}>${esc(t.t)}</button>`).join('')}</div>`}
- if(a.v=='oral'){const show=a.s=='show';return top+cnt+msg+`<div class="pic" style="font-size:70px">👂</div><div class="lvadult"><p><b>👪 Für Erwachsene – leise lesen, nicht zeigen:</b> Sprechen Sie die Laute einzeln und lang, mit kleiner Pause: <b>„${esc(lvU(x.t).map(y=>lvCue({t:y}).replace(/⚡/g,'')).join(' … '))}“</b>${x.tp=='w'?` (oder Silben: „${esc(syls(x).join(' … '))}“)`:''}. Fragen Sie: „Was wird daraus?“ Richtig ist: <b>${show?esc(x.t):'…'}</b> ${show?'':'<button class="btn" data-lv="show">Lösung zeigen</button>'}</p><div class="row" style="margin:6px 0 0"><button class="btn ok" data-lv="out" data-v="o1">✓ Richtig zusammengezogen</button><button class="btn" data-lv="out" data-v="o0">↻ Noch einmal</button></div></div>${x.tp=='w'&&lvB().ttsOn?'<div class="row"><button class="btn" data-lv="cplay">🔊 In Silben anhören</button></div>':''}`}
+  const pic=x.e&&lvPicWords().some(w=>w[0]==x.t),hear=lvCanHear(x.t);
+  const target=pic?`<div class="pic" style="font-size:70px">${x.e}</div><p class="hint" style="text-align:center;margin:0">Bau das Wort zum Bild.</p>`:hear?`<div class="row"><button class="say" data-lv="again">🔊 Welches ${x.tp=='s'?'Satz':'Wort'}?</button></div>`:`<p class="lvmodel">Bau nach: <b>${esc(x.t)}</b></p>`;
+  return top+cnt+msg+target+`<div class="slots">${units.map((t,j)=>`<span class="${j<a.used.length?'f':''}">${j<a.used.length?esc(units[j]):''}</span>`).join('')}</div><div class="tiles">${a.tiles.map((t,j)=>`<button data-lv="tile" data-j="${j}" ${a.used.includes(j)?'disabled':''}>${esc(t.t)}</button>`).join('')}</div>`}
+ if(a.v=='oral'){const show=a.s=='show',us=lvU(x.t),seg=us.map((y,j)=>{const p=lvPh(us,j);return p.cat=='stop'||p.cat=='aff'?p.snd+' (kurz)':p.snd}).join(' … ');return top+cnt+msg+`<div class="pic" style="font-size:70px">👂</div><div class="lvadult"><p><b>👪 Für Erwachsene – leise lesen, nicht zeigen:</b> Sprechen Sie die Laute einzeln, mit kleiner Pause: <b>„${esc(seg)}“</b>${x.tp=='w'?` (oder die Silben: „${esc(syls(x).join(' … '))}“)`:''}. Fragen Sie: „Was wird daraus?“ Richtig ist: <b>${show?esc(x.t):'…'}</b> ${show?'':'<button class="btn" data-lv="show">Lösung zeigen</button>'}</p><div class="row" style="margin:6px 0 0"><button class="btn ok" data-lv="out" data-v="o1">✓ Richtig zusammengezogen</button><button class="btn" data-lv="out" data-v="o0">↻ Noch einmal</button></div></div>${x.tp=='w'&&syls(x).every(y=>lvTTSok(y))?'<div class="row"><button class="btn" data-lv="cplay">🔊 In Silben anhören</button></div>':''}`}
  return ''};
-const lvSay0=t=>LVA.has.has('y:'+String(t).toLowerCase())||lvTTSok(t);
-/* animation: --p from 0 (apart) to 1 (one syllable). Reduced motion: four calm steps instead of gliding. */
+/* ---------- animation ---------- */
 const RM=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
 const lvDraw=p=>{const tr=$('lvt');if(!tr)return;const us=[...tr.querySelectorAll('.lu')],n=us.length,q=p*Math.max(1,n-1);tr.style.setProperty('--p',p);
- us.forEach((u,j)=>{u.classList.toggle('on',j==0||q>=j-.5);if(j==0){u.style.marginLeft='0';return}let t=Math.max(0,Math.min(1,q-(j-1)));const prev=us[j-1];if(prev.classList.contains('uk'))t=Math.min(1,t*2.2);u.style.marginLeft=`calc(${(1-t)}*min(14vw,90px))`;const tl=prev.querySelector('.tl');if(tl)tl.style.width=prev.classList.contains('us')||prev.classList.contains('uv')?`calc(${(t<.6?t/.6:(1-t)/.4)*Math.max(0,1-t*t)}*min(10vw,60px))`:'0'});
- tr.classList.toggle('done',p>=.98);const ph=p<.12?0:p<.5?1:p<.98?2:3;tr.dataset.ph=ph};
-let lvRAF=0;const lvAnim=(a,ms,end)=>{cancelAnimationFrame(lvRAF);clearTimeout(lvRAF);const p0=0,t0=performance.now(),rm=RM();a.p=0;lvDraw(0);
- if(rm){let k=0;const stp=()=>{k++;a.p=Math.min(1,k/4);lvDraw(a.p);const r=$('lvr');if(r)r.value=Math.round(a.p*100);if(k<4)lvRAF=setTimeout(stp,ms/4);else end&&end()};lvRAF=setTimeout(stp,ms/4);return}
- const f=now=>{const t=Math.min(1,(now-t0)/ms);a.p=p0+(1-p0)*t;lvDraw(a.p);const r=$('lvr');if(r)r.value=Math.round(a.p*100);if(t<1)lvRAF=requestAnimationFrame(f);else end&&end()};lvRAF=requestAnimationFrame(f)};
-const lvDemo=(a,slow)=>{const x=a.it[a.i];if(!x||!$('lvt'))return;const it=x.x||x;lvRec(it,'d',a);save();a.man=0;const fin=()=>setTimeout(()=>lvSay(it.t),slow?250:120);
- if(a.f=='sverb'){const ys=syls(it);const ms=slow?5200:3200;lvAnim(a,ms,()=>lvSay(it.t));if(lvB().ttsOn)speak(ys.map((y,i)=>({t:y.toLowerCase(),k:'syl',p:slow?900:500})));return}
- const k='b:'+it.k;if(LVA.has.has(k)){lvPlay(k).then(d=>lvAnim(a,(d||3)*1000,()=>{}));return}
- const c=document.querySelector('.lvcue');if(c){c.classList.remove('pulse');void c.offsetWidth;c.classList.add('pulse')}lvAnim(a,slow?7000:3500,fin)};
-const lvCtx=()=>{if(st.tab=='lektion'){const s=cur();return s&&s.k=='lvx'?s.a:null}const s=st.lvs;return s&&!s.fin?s.q[s.i]:null};
-const lvMount=()=>{const a=lvCtx();if(!a||!$('lvt'))return;lvDraw(a.p||0)};
+ us.forEach((u,j)=>{u.classList.toggle('on',j==0||q>=j-.5);u.classList.toggle('act',j==Math.min(n-1,Math.round(q)));if(j==0){u.style.marginLeft='0';return}let t=Math.max(0,Math.min(1,q-(j-1)));const prev=us[j-1];if(prev.classList.contains('uk'))t=Math.min(1,t*3);u.style.marginLeft=`calc(${(1-t)}*min(14vw,90px))`;const tl=prev.querySelector('.tl');if(tl)tl.style.width=prev.classList.contains('us')||prev.classList.contains('uv')?`calc(${(t<.6?t/.6:(1-t)/.4)*Math.max(0,1-t*t)}*min(10vw,60px))`:'0'});
+ tr.classList.toggle('done',p>=.98);tr.dataset.ph=p<.12?0:p<.5?1:p<.98?2:3};
+let lvRAF=0;
+/* map(t) -> p lets the picture follow the sound: consonant phase, glide, vowel */
+const lvAnim=(a,ms,end,map)=>{cancelAnimationFrame(lvRAF);clearTimeout(lvRAF);const t0=performance.now(),rm=RM(),mp=map||(t=>t);a.p=0;lvDraw(0);
+ if(rm){let k=0;const stp=()=>{k++;a.p=mp(Math.min(1,k/4));lvDraw(a.p);const r=$('lvr');if(r)r.value=Math.round(a.p*100);if(k<4)lvRAF=setTimeout(stp,ms/4);else end&&end()};lvRAF=setTimeout(stp,ms/4);return}
+ const f=now=>{const t=Math.min(1,(now-t0)/ms);a.p=mp(t);lvDraw(a.p);const r=$('lvr');if(r)r.value=Math.round(a.p*100);if(t<1)lvRAF=requestAnimationFrame(f);else end&&end()};lvRAF=requestAnimationFrame(f)};
+const lvPhMap=(x,stage)=>{const us=lvU(x.t);if(us.length!=2)return null;const [dc,dt,dv]=SYT[stage],T=dc+dt+dv,k=lvPh(us,0).cat=='sus';return t=>{const s=t*T;if(!k)return s<.08?.1:Math.min(1,.5+.5*(s-.08)/(T-.08));return s<dc?.45*s/dc:s<dc+dt?.45+.5*(s-dc)/dt:Math.min(1,.95+.05*(s-dc-dt)/dv)}};
+/* demo: 🐢 slow → moderate → natural; ▶ moderate → natural. Audio and picture start together and use the same timeline. */
+const lvDemo=(a,slow)=>{const x0=a.it[a.i];if(!x0||!$('lvt'))return;const x=x0.x||x0;lvStopAudio();lvRec(x,'d',a);if(a.m=='C'){a.h=1}save();a.man=0;const tok=LVPLAY;
+ if(a.f=='sverb'||x.tp=='w'||x.tp=='s'||x.tp=='f'){const ys=syls(x),T=slow?5200:3200;lvAnim(a,T,()=>{if(tok==LVPLAY)lvAudio('word',x.t)});if(ys.length>1)lvAudio('seg',ys.join(' '));return}
+ const stages=slow?['slow','mid','nat']:['mid','nat'],src=lvBlendSrc(x),cue=$('lvcue');let i=0;
+ const run=()=>{if(tok!==LVPLAY||lvCtx()!==a||!$('lvt'))return;const sg=stages[i++];if(!sg)return;const T=SYT[sg].reduce((p,q)=>p+q,0)*1000,mp=lvPhMap(x,sg);
+  if(src!='none'){lvAudio('blend',x.t,sg)}else if(sg=='nat'){const s=lvAudio('syl',x.t);if(s=='none'&&cue){cue.classList.remove('pulse');void cue.offsetWidth;cue.classList.add('pulse')}}else if(cue){cue.classList.remove('pulse');void cue.offsetWidth;cue.classList.add('pulse')}
+  lvAnim(a,T,()=>{lvRAF=setTimeout(run,sg=='nat'?0:600)},mp)};run()};
+const lvCtx=()=>{if(st.tab=='lektion'){const s=cur();return s&&s.k=='lvx'?s.a:null}if(st.tab!='verbinden')return null;const s=st.lvs;return s&&!s.fin?s.q[s.i]:null};
+/* a running session that no longer fits the ticked letters is dropped (history stays) */
+const lvValid=()=>{const s=st.lvs;if(s&&!s.fin&&s.sk!==lvSK(lvSet())+(s.beg?'|b':'')){st.lvs=null;return false}return true};
+let LVLAST=null;
+const lvAfterRender=()=>{if((LVM.rec||LVM.pending)&&!lvOnRecScreen())lvMicStop(false);lvRecBar();const a=lvCtx(),key=a?a.i+'|'+a.s:'';if(a!==LVLAST.a||key!==LVLAST.k){if(LVLAST.a||LVLAST.k)lvStopAudio();LVLAST={a,k:key}}if(a&&$('lvt'))lvDraw(a.p||0)};
+LVLAST={a:null,k:''};
 /* ---------- actions ---------- */
-const lvNextItem=a=>{a.i++;a.p=0;a.s='';a.h=0;a.msg='';a.w=[];a.got=[];a.tiles=null;a.used=null;a.flash=0;a.stg=0;if(a.i>=a.it.length)a.fin=1};
-const lvOut=(a,v)=>{const x=a.it[a.i],it=x.x||x;if(a.v=='oral'){lvRec(it,v,a);if(v=='o1'){lvNextItem(a);a.msg='Prima!'}else{a.s='';a.msg='Wir machen das zusammen. Ganz langsam.'}return v=='o1'}
- const code=(a.m=='C'?'C':'B')+(v=='i'&&a.h&&a.m=='C'?'h':v);lvRec(it,code,a);if(st.tab=='lektion')tally(code=='Ci'||code=='Bh');
- if(v!='a'){const ok=code=='Ci';lvNextItem(a);a.msg=ok?'Prima, du hast es selbst gelesen!':'Gut gemacht!';sayQ([a.msg]);return true}
- /* remediation ladder: 1) slower demo 2) back to the first sound with the adult 3) an easier item now, this one again later without help (and tomorrow) */
+const SR=()=>{if(LVSIM)return;save();render()};
+const lvNextItem=a=>{a.i++;a.p=0;a.s='';a.h=0;a.msg='';a.w=[];a.got=[];a.tiles=null;a.used=null;a.flash=0;a.sel=null;if(a.i>=a.it.length)a.fin=1};
+const lvOut=(a,v)=>{const x=a.it[a.i],it=x.x||x;if(a.v=='oral'){lvRec(it,v,a);if(v=='o1'){lvNextItem(a);a.msg='Prima!'}else{a.s='';a.msg='Wir machen das zusammen. Ganz langsam.'}return}
+ const code=(a.m=='C'?'C':'B')+(v=='i'&&a.h&&a.m=='C'?'h':v);lvRec(it,code,a);if(st.tab=='lektion'&&!LVSIM)tally(code=='Ci'||code=='Bh');
+ if(v!='a'){lvNextItem(a);a.msg=code=='Ci'?'Prima, du hast es selbst gelesen!':'Gut gemacht!';return}
+ /* remediation: 1) slower demo 2) back to the first sound – with the right technique for its sound type 3) an easier successful item now; this one later without help and tomorrow */
  const n=a.tr[it.k]||1;a.h=1;
  if(n==1){a.s=a.v=='read'?'help':'';a.p=0;a.msg='Ganz langsam. Lass die Laute zusammenfließen.';a.auto='slow'}
- else if(n==2){a.s=a.v=='read'?'help':'';a.p=0;a.msg=`Wir machen das zusammen: Zeig auf das erste Zeichen und sprich es lang – „${lvCue({t:lvU(it.t)[0]})}“ – dann rutscht ihr zusammen weiter.`;a.man=1}
- else{const S=lvSet(),easy=lvPick([...lvPool(Math.max(1,(a.L||1)-1),S),...lvPool(a.L||1,S)].filter(y=>{const e=lvB().it[y.k];return y.k!=it.k&&e&&(e.i[0]+e.g[0])>0}),1,'easy')[0];
-  a.msg='Das üben wir morgen wieder.';const e=lvE(it,a.L);e.due=Date.now()+864e5;
-  if(easy){a.it.splice(a.i+1,0,{...easy})}
+ else if(n==2){a.s=a.v=='read'?'help':'';a.p=0;a.msg='Wir machen das zusammen. '+lvTip(it);a.man=1}
+ else{const S=lvSet(),b=lvB(),cand=[...lvBegSeq(S),...lvPool(Math.max(1,(a.L||1)-1),S),...lvPool(a.L||1,S)].filter(y=>{const e=b.it[y.k];return y.k!=it.k&&e&&e.i[0]>0&&e.i[0]>=e.x}),easy=lvPick(cand,1,'easy')[0];
+  const e=lvE(it,a.L);e.due=lvNow()+864e5;
+  if(easy)a.it.splice(a.i+1,0,{...easy});
   if(st.lvs&&st.tab!='lektion'&&!a.pv&&!a.later){const s=st.lvs;s.q.splice(s.q.length-1,0,{...lvTask('allein',[{...it}],'C',{later:1}),L:a.L})}
-  lvNextItem(a)}
- sayQ([a.msg.split(':')[0]]);return false};
-const lvAct=(act,b,d)=>{const a=lvCtx();
- if(act=='start'||act=='short'||act=='fehler'||act=='prev'){const S=lvSet(),b_=lvB();const q=act=='prev'?lvPreviewPlan():act=='fehler'?lvFehlerPlan(S):lvSessionPlan(act=='short'?'wdh':b_.mode,S);if(!q.length){st.lvs={d:lvDay(),q:[],i:0,fin:1,none:1};save();render();return}st.lvs={d:lvDay(),q,i:0,t0:Date.now(),kind:act};save();render();lvAuto();return}
- if(act=='stop'){const s=st.lvs;if(s){s.fin=1;s.stop=1;lvLog(s)}save();render();sayQ(['Das üben wir morgen wieder.']);return}
- if(act=='parent'){st.lvv='p';if(st.tab!='verbinden')location.hash='verbinden';else render();scrollTo({top:0});return}
- if(act=='child'){st.lvv='';render();return}
+  lvNextItem(a);a.msg='Das üben wir morgen wieder.'+(easy?' Jetzt etwas, das du schon kannst.':'')}};
+const lvStart=(act,S=lvSet())=>{const b=lvB();let q;let beg=false;
+ if(act=='prev')q=lvPreviewPlan();else if(act=='fehler')q=lvFehlerPlan(S);else if(lvBegOn()&&act!='std'){q=lvBegPlan(S);beg=true;if(act=='short'&&q)q=q.filter(t=>!t.warm).slice(0,3)}
+ if(!q)q=lvSessionPlan(act=='short'?'wdh':b.mode,S),beg=false;
+ b.sn++;st.lvs={d:lvDay(),q,i:0,t0:Date.now(),kind:act,sn:b.sn,beg,sk:lvSK(S)+(beg?'|b':''),fin:q.length?0:1,none:q.length?0:1};return st.lvs};
+const lvAct=(act,b,d={})=>{lvValid();const a=lvCtx();
+ if(act=='start'||act=='short'||act=='fehler'||act=='prev'||act=='std'){lvStopAudio();lvStart(act);SR();if(!LVSIM)lvAuto();return}
+ if(act=='stop'){const s=st.lvs;lvStopAudio();if(s){s.fin=1;s.stop=1;lvLog(s)}SR();lvTalk('Das üben wir morgen wieder.');return}
+ if(act=='parent'){lvStopAudio();st.lvv='p';if(st.tab!='verbinden')location.hash='verbinden';else render();scrollTo({top:0});return}
+ if(act=='child'){lvMicStop(false);st.lvv='';render();return}
  if(act=='go'){st.lvv='';location.hash='verbinden';return}
- if(act=='mode'){lvB().mode=d.m;save();render();return}
- if(act=='cfg'){return}
- if(act=='tts'){const b_=lvB(),k=d.k;if(d.m=='play'){speak([{t:k,k:lvU(k).length<=3?'syl':'word',p:0}]);return}if(d.m=='ok')b_.tts[k]=1;else if(d.m=='bad')b_.tts[k]=0;else delete b_.tts[k];save();render();return}
- if(act=='ttsOn'){const b_=lvB();b_.ttsOn=!b_.ttsOn;save();render();return}
- if(act=='rec'){lvRecToggle(d.k,b);return}
- if(act=='play'){lvPlay(d.k);return}
- if(act=='del'){if(confirm('Delete this recording?'))lvPut(d.k,null).then(render);return}
- if(act=='pvset'){const b_=lvB();if(d.u==''){b_.prev=null;save();render();return}if(!confirm(`Start carefully with the new sound “${cap1(d.u)}”? It stays separate from his school letters, starts with listening only, and never counts for levels or mastery.`))return;b_.prev={u:d.u,ph:0,d:lvDay()};save();render();return}
- if(act=='pvread'){const b_=lvB();if(b_.prev){b_.prev.ph=1;save();render()}return}
- if(act=='lvl'){const b_=lvB();b_.min=+d.v;save();render();return}
- if(act=='reset'){if(!confirm('Clear all blending progress (Laute verbinden only)? Lessons and other progress stay.'))return;st.lvb=null;lvB();st.lvs=null;save();render();return}
+ if(act=='mode'){lvB().mode=d.m;SR();return}
+ if(act=='beg'){const b_=lvB();b_.beg=!b_.beg||!!b_.bdone;if(b_.bdone&&b_.beg)b_.bdone=0;if(st.lvs&&!st.lvs.fin)st.lvs=null;SR();return}
+ if(act=='pick'){const b_=lvB();b_.pick=d.k||null;if(st.lvs&&!st.lvs.fin)st.lvs=null;SR();return}
+ if(act=='tts'){const b_=lvB(),k=d.k;if(d.m=='play'){if(lvVoiceOK())speak([{t:k,k:lvU(k).length<=3?'syl':'word',p:0}]);return}if(d.m=='ok')b_.tts[k]=1;else if(d.m=='bad')b_.tts[k]=0;else delete b_.tts[k];SR();return}
+ if(act=='syn'){const b_=lvB(),k=d.k;if(d.m=='play'){lvStopAudio();const c=lvCtxA();if(!c)return;let t=c.currentTime+.05;['slow','mid','nat'].forEach(sg=>{LVSY.cur.push(lvSynPlay(c,c.destination,k,sg,t));t+=SYT[sg].reduce((p,q)=>p+q,0)+.6});return}b_.syn[k]=d.m=='ok'?1:0;SR();return}
+ if(act=='ttsOn'){const b_=lvB();b_.ttsOn=!b_.ttsOn;SR();return}
+ if(act=='insOn'){const b_=lvB();b_.insOn=!b_.insOn;SR();return}
+ if(act=='rec'){if(LVM.rec&&LVM.key==d.k){lvMicStop(true);return}lvMicStart(d.k);return}
+ if(act=='play'){lvStopAudio();lvPlayRec(d.k);return}
+ if(act=='rok'){const b_=lvB();b_.rok[d.k]=d.m=='ok'?1:0;SR();return}
+ if(act=='del'){if(confirm('Aufnahme löschen?'))lvPut(d.k,null).then(()=>{delete lvB().rok[d.k];SR()});return}
+ if(act=='pvset'){const b_=lvB();if(d.u==''){b_.prev=null;SR();return}if(!confirm(`Neuen Laut „${cap1(d.u)}“ vorsichtig kennenlernen? Er bleibt getrennt von den Schulbuchstaben, beginnt nur mit Hören und zählt nie für Stufen.`))return;b_.prev={u:d.u,ph:0,d:lvDay()};SR();return}
+ if(act=='pvread'){const b_=lvB();if(b_.prev){b_.prev.ph=1;SR()}return}
+ if(act=='reset'){if(!confirm('Nur den Fortschritt bei „Laute verbinden“ löschen? Alles andere bleibt.'))return;st.lvb=null;lvB();st.lvs=null;SR();return}
  if(!a)return;
  const x=a.it[a.i];
- if(act=='tnext'){if(st.tab=='lektion'){const s=cur();if(s)s.done=true;step();return}const s=st.lvs;s.i++;if(s.i>=s.q.length){s.fin=1;lvLog(s);const up=lvLevelUp(lvSet());s.up=up;star()}save();render();lvAuto();return}
- if(act=='tap'){if(a.s=='read'||!x)return;const n=lvUnits(x.x||x,a).length,st_=[];for(let j=1;j<n;j++){st_.push((j-.5)/(n-1),j/(n-1))}const nx=st_.find(v=>v>(a.p||0)+.001);a.p=nx==null?0:nx;lvDraw(a.p);const r=$('lvr');if(r)r.value=Math.round(a.p*100);if(a.p>=.98)lvDone(a);return}
- if(act=='slow'||act=='demo'){if(a.m=='C')a.h=1;lvDemo(a,act=='slow');return}
- if(act=='man'){a.man=1;if(a.m=='C')a.h=1;a.p=0;render();const r=$('lvr');r&&r.focus();say('Zieh mit dem Finger. Ganz langsam.');return}
- if(act=='again'){const it=x.x||x;if(a.m=='C')a.h=1;lvRec(it,'d',a);if(lvSay(it.t)=='none'){a.msg='👄 Bitte jetzt vorsprechen: „'+it.t+'“';render()}return}
- if(act=='ich'){a.s='read';cancelAnimationFrame(lvRAF);clearTimeout(lvRAF);render();sayQ(['Jetzt bist du dran.']);return}
- if(act=='help'){a.h=1;a.s='help';a.p=0;lvRec(x,'d',a);render();setTimeout(()=>lvDemo(a,true),200);return}
- if(act=='show'){if(a.v=='oral'){a.s='show';render();return}a.flash=0;render();lvFlash(a);return}
- if(act=='out'){lvOut(a,d.v);if(a.fin&&st.tab=='lektion'){const s=cur();if(s)s.done=true}save();render();lvAuto();return}
- if(act=='nexti'){if(a.v=='slide'){lvRec(x,'d',a)}lvNextItem(a);if(a.fin&&st.tab=='lektion'){const s=cur();if(s)s.done=true}save();render();lvAuto();return}
- if(act=='cplay'){const q=x.q||{};if(q.hear)lvSay(q.hear);else if(q.oral)speak(q.oral.map((y,i)=>({t:y.toLowerCase(),k:'syl',p:1100})));else if(q.opair)speak(q.opair.map(y=>({t:y.toLowerCase(),k:lvU(y).length<=3?'syl':'word',p:1200})));else if(q.snd&&LVA.has.has('s:'+q.snd))lvPlay('s:'+q.snd);else if(a.v=='oral')speak(syls(x).map(y=>({t:y.toLowerCase(),k:'syl',p:1100})));return}
+ if(act=='tnext'){lvStopAudio();if(st.tab=='lektion'){const s=cur();if(s)s.done=true;if(!LVSIM)step();return}const s=st.lvs;s.i++;if(s.i>=s.q.length){s.fin=1;lvLog(s);const S=lvSet();s.up=s.beg?lvBegFinish(S):lvLevelUp(S);if(!LVSIM)star()}SR();if(!LVSIM)lvAuto();return}
+ if(!x)return;const it=x.x||x;
+ if(act=='tap'||act=='step'){if(a.s=='read')return;const n=lvUnits(it,a).length,sp=[];for(let j=1;j<n;j++)sp.push((j-.5)/(n-1),j/(n-1));const nx=sp.find(v=>v>(a.p||0)+.001);a.p=nx==null?0:nx;if(a.m=='C'){a.h=1;save()}lvDraw(a.p);const r=$('lvr');if(r)r.value=Math.round(a.p*100);lvLive(it,a.p);return}
+ if(act=='slow'||act=='demo'){if(LVSIM)return;lvDemo(a,act=='slow');return}
+ if(act=='man'){a.man=1;if(a.m=='C')a.h=1;a.p=0;SR();const r=$('lvr');r&&r.focus();lvTalk('Zieh mit dem Finger. Ganz langsam.');return}
+ if(act=='again'){if(a.m=='C')a.h=1;lvRec(it,'d',a);save();if(LVSIM)return;lvStopAudio();const s=a.v=='slide'&&lvBlendSrc(it)!='none'?lvAudio('blend',it.t,'nat'):lvAudio(it.tp=='s'?'sent':'word',it.t);if(s=='none'){a.msg='👄 Bitte jetzt vorsprechen: „'+it.t+'“';render()}return}
+ if(act=='ich'){a.s='read';lvStopAudio();cancelAnimationFrame(lvRAF);clearTimeout(lvRAF);SR();lvTalk('Jetzt bist du dran.');return}
+ if(act=='help'){a.h=1;a.s='help';a.p=0;lvRec(it,'d',a);SR();if(!LVSIM)setTimeout(()=>lvDemo(a,true),200);return}
+ if(act=='show'){if(a.v=='oral'){a.s='show';SR();return}a.flash=0;SR();lvFlash(a);return}
+ if(act=='out'){lvOut(a,d.v);if(a.fin&&st.tab=='lektion'){const s=cur();if(s)s.done=true}const m=a.msg;SR();if(m)lvTalk(m.split(/[.:]/)[0]+'.');if(!LVSIM)lvAuto();return}
+ if(act=='nexti'){if(a.v=='slide')lvRec(it,'d',a);lvNextItem(a);if(a.fin&&st.tab=='lektion'){const s=cur();if(s)s.done=true}SR();if(!LVSIM)lvAuto();return}
+ if(act=='cplay'){const q=x.q||{};lvStopAudio();if(q.hear)lvAudio('syl',q.hear);else if(q.oral)lvAudio('seg',q.oral.join(' '));else if(q.opair){if(q.opair.every(y=>lvTTSok(y)))speak(q.opair.map(y=>({t:y.toLowerCase(),k:lvU(y).length<=3?'syl':'word',p:1200})))}else if(q.snd&&lvRecOK('s:'+q.snd))lvPlayRec('s:'+q.snd);else if(a.v=='oral')lvAudio('seg',syls(x).join(' '));return}
  if(act=='ch'){if(a.s=='ok')return;const j=+d.j,r=x,q=r.q,oral=!!(q.oral||q.opair);
-  if(q.all){if(q.all.includes(j)){a.got=a.got||[];if(!a.got.includes(j))a.got.push(j);if(a.got.length==q.all.length){a.s='ok';lvRec(r.x,a.w.length?'r0':'r1',a);sayQ([praise()])}render();return}if(!a.w.includes(j)){a.w.push(j)}render();sayQ(['Versuch es noch einmal.']);return}
-  const sp=q.spk;if(sp&&a.sel!==j){a.sel=j;lvSay(r.o[j].t);render();return}
-  if(j==r.c){a.s='ok';lvRec(r.x,(oral?'o':'r')+(a.w.length?'0':'1'),a);render();sayQ([praise()]);return}
-  if(sp){lvSay(r.o[j].t)}if(!a.w.includes(j))a.w.push(j);render();if(!sp)sayQ([a.w.length>=2?'Wir machen das zusammen.':'Versuch es noch einmal.']);if(a.w.length>=2&&!oral&&!sp){a.msg='Schau: '+(r.o[r.c].t||'');render()}return}
- if(act=='tile'){const j=+d.j,t=a.tiles[j],need=a.used.length;if(t.j==need){a.used.push(j);if(a.used.length==a.tiles.length){a.s='read';sayQ(['Jetzt bist du dran. Lies es.'])}render()}else{b.classList.add('shake');setTimeout(()=>b.classList.remove('shake'),300)}return}
+  if(q.all){if(q.all.includes(j)){a.got=a.got||[];if(!a.got.includes(j))a.got.push(j);if(a.got.length==q.all.length){a.s='ok';lvRec(r.x,a.w.length?'r0':'r1',a);SR();lvTalk(praise());return}SR();return}if(!a.w.includes(j))a.w.push(j);SR();lvTalk('Versuch es noch einmal.');return}
+  const sp=q.spk;if(sp&&a.sel!==j){a.sel=j;lvAudio('syl',r.o[j].t);SR();return}
+  if(j==r.c){a.s='ok';lvRec(r.x,(oral?'o':'r')+(a.w.length?'0':'1'),a);SR();lvTalk(praise());return}
+  if(!a.w.includes(j)){a.w.push(j);const b_=lvB(),ck=(r.x.k)+'|'+(r.o[j].k||'');if(r.o[j].k&&!/^[=≠ame]$/.test(r.o[j].k))b_.conf[ck]=(b_.conf[ck]||0)+1}SR();if(!sp)lvTalk(a.w.length>=2?'Wir machen das zusammen.':'Versuch es noch einmal.');if(a.w.length>=2&&!oral&&!sp){a.msg='Schau: '+(r.o[r.c].t||'');SR()}return}
+ if(act=='tile'){const j=+d.j,t=a.tiles[j];if(t.j==a.used.length){a.used.push(j);if(a.used.length==a.tiles.length){a.s='read';lvTalk('Jetzt bist du dran. Lies es.')}SR()}else if(b){b.classList.add('shake');setTimeout(()=>b.classList.remove('shake'),300)}return}
 };
-const lvDone=a=>{if(a.m=='C')a.h=1};
-const lvFlash=a=>{if(a.f!='blitz'||a.v!='read')return;clearTimeout(lvFlash.t);lvFlash.t=setTimeout(()=>{if(lvCtx()===a&&a.s!='help'){a.flash=1;render()}},2600)};
-const lvAuto=()=>{const a=lvCtx();if(!a||a.fin||a.i>=a.it.length)return;const x=a.it[a.i];if(a.auto){const s=a.auto;a.auto=0;setTimeout(()=>lvDemo(a,s=='slow'),400);return}
- if(a.v=='slide'&&(a.m=='A'||a.f=='langsam')&&!a.p&&!a.man){const i=a.i;setTimeout(()=>{if(lvCtx()===a&&a.i==i&&!a.p)lvDemo(a,true)},500);if(a.f=='langsam')setTimeout(()=>{if(lvCtx()===a&&a.i==i&&!a.man)lvDemo(a,false)},9000)}
- if(a.v=='read'&&a.f=='blitz')lvFlash(a);
- if(a.v=='choose'&&(x.q.oral||x.q.opair||x.q.hear))setTimeout(()=>{if(lvCtx()===a)lvAct('cplay')},400)};
-const lvLog=s=>{if(s.logged)return;s.logged=1;const b=lvB(),c=s.c||{};b.ses.push({d:s.d,min:Math.max(1,Math.round((Date.now()-(s.t0||Date.now()))/60000)),n:s.i,of:s.q.length,ci:c.Ci||0,ch:(c.Ch||0)+(c.Bh||0),ca:(c.Ca||0)+(c.Ba||0),stop:s.stop?1:0,k:s.kind||'start'});if(b.ses.length>200)b.ses.splice(0,b.ses.length-200)};
-const lvFehlerPlan=S=>{const b=lvB(),E=Object.entries(b.it).filter(([k,e])=>!k.startsWith('p:')&&e.x>0&&!lvM(e)).sort((p,q)=>q[1].x-p[1].x).slice(0,3);if(!E.length)return [];const all=[];for(let l=1;l<LVL.length;l++)all.push(...lvPool(l,S));
- const it=E.map(([k,e])=>all.find(x=>x.k==k)||lvItem(e.n,'cv')).filter(x=>lvOK(x.t,S));if(!it.length)return [];return [lvTask('langsam',it.slice(0,2),'A'),lvTask('verbinden',it,'B'),lvTask('allein',shuffle(it),'C')].map(t=>({...t,L:lvCur(S)}))};
-/* parent recording */
-const lvRecToggle=(k,btn)=>{if(LVA.rec){try{LVA.rec.stop()}catch(e){}return}
- if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder){alert('Recording is not available in this browser. Everything still works: speak the sounds yourself beside him.');return}
- navigator.mediaDevices.getUserMedia({audio:true}).then(s=>{const r=new MediaRecorder(s),ch=[];LVA.rec=r;LVA.rk=k;r.ondataavailable=e=>ch.push(e.data);r.onstop=()=>{s.getTracks().forEach(t=>t.stop());LVA.rec=null;const bl=new Blob(ch,{type:r.mimeType||'audio/webm'});lvPut(k,bl).then(()=>render())};r.start();render()}).catch(()=>alert('No microphone access. Everything still works without recordings: speak the sounds yourself beside him.'))};
-/* entry in school practice and lessons: one guided blending step first */
-const lvSchoolStep=set=>{const S=new Set(set);let L=lvCur(S);if(L==0)L=Math.min(1,LVL.length);const P=lvPool(L,S).length?lvPool(L,S):lvPool(1,S).length?lvPool(1,S):lvPool(4,S);if(!P.length)return [];const it=lvPick(P,2,'due');lvUse(it.map(x=>x.k),'lv:');return [{k:'lvx',a:{...lvTask(L==7||L==12?'sverb':'verbinden',it,'B'),L},done:false}]};
-/* ---------- dots, advice, parent page ---------- */
-const lvDot=(ok,tot,bad)=>!tot?'⚪':ok*100>=80*tot&&tot>=2?'🟢':ok?'🟡':'🔴';
+const lvFlash=a=>{if(a.f!='blitz'||a.v!='read'||LVSIM)return;clearTimeout(lvFlash.t);lvFlash.t=setTimeout(()=>{if(lvCtx()===a&&a.s!='help'){a.flash=1;render()}},2600)};
+const lvAuto=()=>{const a=lvCtx();if(!a||a.fin||a.i>=a.it.length)return;const x=a.it[a.i],i=a.i;
+ if(a.auto){const s=a.auto;a.auto=0;save();setTimeout(()=>{if(lvCtx()===a&&a.i==i)lvDemo(a,s=='slow')},400);return}
+ if(a.v=='slide'&&(a.m=='A'||a.f=='langsam')&&!a.p&&!a.man)setTimeout(()=>{if(lvCtx()===a&&a.i==i&&!a.p)lvDemo(a,true)},500);
+ if(a.v=='read'&&a.f=='blitz')lvFlash(a)};
+const lvLog=s=>{if(s.logged)return;s.logged=1;const b=lvB(),c=s.c||{};b.ses.push({d:s.d,min:Math.max(1,Math.round((Date.now()-(s.t0||Date.now()))/60000)),n:s.i,of:s.q.length,ci:c.Ci||0,ch:(c.Ch||0)+(c.Bh||0),ca:(c.Ca||0)+(c.Ba||0),stop:s.stop?1:0,k:s.kind||'start',beg:s.beg?1:0});if(b.ses.length>200)b.ses.splice(0,b.ses.length-200)};
+/* ---------- parent reporting ---------- */
+const lvStatus=e=>{if(!e||!(e.i[1]+e.g[1]+e.o[1]))return ['⚪','Noch nicht geübt',0];const lc=e.h.filter(h=>h[1][0]=='C').slice(-1)[0];if(lvM(e)||e.i[1]>=2&&e.i[0]*100>=80*e.i[1]&&lc&&lc[1]=='Ci')return ['🟢','Sicher',3];const fails=e.x,ok=e.i[0]+e.g[0]+e.o[0];if(fails>=2&&e.i[0]*2<=e.i[1]&&ok<=fails)return ['🔴','Noch schwierig',1];return ['🟡','Mit Hilfe',2]};
 const lvRet=e=>{const H=(e.h||[]).filter(h=>h[1][0]=='C');const f=H.find(h=>h[1]=='Ci');if(!f)return [0,0];const later=H.filter(h=>h[0]>f[0]);return [later.filter(h=>h[1]=='Ci').length,later.length]};
-const lvStats=()=>{const b=lvB(),E=Object.entries(b.it).filter(([k])=>!k.startsWith('p:'));return E};
-const lvAdvice=()=>{const b=lvB(),E=lvStats().map(([k,e])=>e),S=lvSet(),L=lvCur(S),nm=st.name||'He',out=[];
- if(!E.length)return `No blending practice recorded yet. Today's session starts at level ${L}: “${LVL[L][1]}”. Sit beside him, demonstrate first, and let him have easy successes.`;
- const lst=a=>a.length<=1?a.join(''):a.slice(0,-1).join(', ')+' and '+a[a.length-1];
- const ind=E.filter(e=>e.i[0]>0&&e.i[0]*100>=80*e.i[1]).sort((p,q)=>q.i[0]-p.i[0]).map(e=>e.n).slice(0,6);
- const pause=E.filter(e=>(e.x>0||e.i[1]>e.i[0]||e.o[1]>e.o[0])&&!lvM(e)).sort((p,q)=>q.x-p.x).map(e=>e.n).slice(0,3);
- if(ind.length)out.push(`${nm} can independently read ${lst(ind)}.`);else out.push(`${nm} has not yet read a syllable completely alone – that is normal at the start. Keep demonstrating and reading together.`);
- if(pause.length)out.push(`He still pauses between the sounds (or needs help) in ${lst(pause)}. Today, practise ${lst(pause.slice(0,2))} slowly with him: hold the first sound${/^[mnlfsw]/i.test(pause[0])?' (“'+lvCue({t:lvU(pause[0])[0]})+'”)':''}, slide into the vowel without stopping, then let him try alone.`);
- const snd={};E.forEach(e=>{const u=lvU(e.n)[0];if(!u||LVV(u))return;const k=u.toLowerCase(),s=snd[k]=snd[k]||[0,0];s[0]+=e.i[0];s[1]+=e.i[1]+e.x});const need=Object.entries(snd).filter(([,s])=>s[1]>=2&&s[0]*100<60*s[1]).map(([k])=>cap1(k));
- if(need.length)out.push(`Sounds that still need your help: ${lst(need)} – see “How to say it” in the sound table below.`);
- const ret=E.map(lvRet).reduce((a,r)=>[a[0]+r[0],a[1]+r[1]],[0,0]);if(ret[1])out.push(`Retention: on later days he read ${ret[0]} of ${ret[1]} earlier-learned items alone again.`);
- const D=lvDay(),d7=new Date(Date.now()-7*864e5).toLocaleDateString('sv'),d14=new Date(Date.now()-14*864e5).toLocaleDateString('sv'),rate=(a,z)=>{let o=0,t=0;E.forEach(e=>(e.h||[]).forEach(h=>{if(h[1][0]=='C'&&h[0]>a&&h[0]<=z){t++;if(h[1]=='Ci')o++}}));return t?[o,t]:null},r1=rate(d7,D),r0=rate(d14,d7);
- if(r1&&r0)out.push(`Reading alone: ${Math.round(r1[0]/r1[1]*100)}% this week vs ${Math.round(r0[0]/r0[1]*100)}% the week before.`);
- const ses=b.ses.slice(-6),stops=ses.filter(s=>s.stop).length;out.push(stops>=2?'He stopped early in several recent sessions: switch to “Normal” (3–4 min) or two short sessions a day for a while.':b.mode=='int'?'Intensity: Intensiv (5–7 min in short activities). Stop earlier whenever he is tired.':`Intensity: ${b.mode=='norm'?'Normal (3–4 min)':'Wiederholung (1–2 min)'}.`);
- const cvAll=lvPool(4,S),cvM=cvAll.filter(x=>lvM(b.it[x.k])).length;out.push(L>=6&&cvAll.length&&cvM*10>=cvAll.length*8?'Most syllables with his letters are secure: he is ready for the next school letter (or carefully one 🌱 preview sound).':'Do not add new sounds yet – first make his current letters secure.');
- return out.join(' ')};
-const lvParent=()=>{const b=lvB(),S=lvSet(),L=lvCur(S),E=lvStats(),c=b.cfg,ses=b.ses,days=new Set(ses.map(s=>s.d)).size,mins=ses.reduce((a,s)=>a+s.min,0);
- const P=lvPool(L,S),mast=P.filter(x=>L==0?lvMo(b.it[x.k]):lvM(b.it[x.k])).length;
+const lvItems=()=>Object.entries(lvB().it).filter(([k])=>!k.includes(':'));
+const lvAdviceDE=()=>{const b=lvB(),S=lvSet(),E=lvItems().map(([k,e])=>e),beg=lvBegOn();const lst=a=>a.length<=1?a.join(''):a.slice(0,-1).join(', ')+' und '+a[a.length-1];
+ let f;if(beg){const B=lvBegState(S);f=[B.focus,...B.known.slice(-1)].filter(Boolean).map(x=>x.t)}else{const hard=E.filter(e=>lvStatus(e)[2]==1||lvStatus(e)[2]==2).sort((p,q)=>q.x-p.x).map(e=>e.n);f=hard.slice(0,2);if(!f.length)f=lvPick(lvPool(lvCur(S),S),2,'new').map(x=>x.t)}
+ if(!f.length)return 'Heute: kurz gemeinsam üben.';const us=lvU(f[0]),p=lvPh(us,0),V=us.find(u=>LVV(u));
+ const how=p.cat=='sus'?`Halte das ${LVUP(us[0])} und verbinde es ohne Pause mit dem Vokal.`:LVV(us[0])?`Sag den Vokal und gleite ohne Pause zum nächsten Laut.`:`Das ${LVUP(us[0])} ist kurz – sprich es nur an und geh sofort zum ${V?LVUP(V):'Vokal'}.`;
+ return `Heute üben wir ${lst(f)}. ${how} Drei Minuten reichen.`};
+const lvAdvice=lvAdviceDE;
+const lvOverview=()=>{const b=lvB(),S=lvSet(),beg=lvBegOn(),B=beg?lvBegState(S):null;
+ const core=[...new Set([...(beg?B.seq.slice(0,Math.max(4,B.n+1)).map(x=>x.t):LVCORE.filter(t=>lvOK(t,S))),...lvItems().map(([k,e])=>e.n)])].slice(0,24);
+ const E=lvItems().map(([k,e])=>e),ind=E.filter(e=>lvStatus(e)[2]==3).map(e=>e.n),help=E.filter(e=>lvStatus(e)[2]==2).map(e=>e.n),hard=E.filter(e=>lvStatus(e)[2]==1).map(e=>e.n),kept=E.filter(e=>lvRet(e)[0]>0).map(e=>e.n);
+ const conf=Object.entries(b.conf).sort((p,q)=>q[1]-p[1]).slice(0,4).map(([k,n])=>{const [a,c]=k.split('|');return `${cap1(a)} ↔ ${cap1(c)} (${n}×)`});
+ const cov=LVCORE.filter(t=>lvOK(t,S)).map(t=>[t,lvBlendSrc(t)]),nRec=cov.filter(c=>c[1]=='rec').length,nSyn=cov.filter(c=>c[1]=='syn').length,nNone=cov.length-nRec-nSyn;
+ const L=c=>c.length?c.map(esc).join(', '):'–';
+ return `<div class="lvov"><h3 style="margin-top:0">🔗 Laute verbinden – Überblick</h3><p class="lvadv"><b>Empfehlung:</b> ${esc(lvAdviceDE())}</p>
+ <div class="lvgrid" role="list">${core.map(t=>{const s=lvStatus(b.it[t.toLowerCase()]);return `<div role="listitem"><b>${esc(t)}</b> ${s[0]} ${s[1]}</div>`}).join('')}</div>
+ <p><b>Allein gelesen (vom Erwachsenen bestätigt):</b> ${L(ind)}<br><b>Braucht noch Hilfe:</b> ${L(help)}<br><b>Noch schwierig:</b> ${L(hard)}<br><b>Oft verwechselt:</b> ${L(conf)}<br><b>Über Tage behalten:</b> ${L(kept)}</p>
+ <p><b>Ton zum Vormachen (Ma … Ne):</b> ${nRec} mit freigegebener Elternaufnahme · ${nSyn} mit freigegebenem Klangmodell · ${nNone} nur mit Ihrer Stimme (Anleitung auf dem Bildschirm).</p>
+ <p class="hint">Nur „Selbstständig richtig“ zählt als allein gelesen. Zuhören, gemeinsames Lesen, der Finger-Regler und „Weiter“ zählen nie als Lesebeweis.</p></div>`};
+const lvParent=()=>{const b=lvB(),S=lvSet(),L=lvCur(S),c=b.cfg,ses=b.ses,days=new Set(ses.map(s=>s.d)).size,mins=ses.reduce((a,s)=>a+s.min,0),beg=lvBegOn(),B=lvBegState(S);
+ const P=lvPool(L,S),mast=P.filter(x=>L==0?lvMo(b.it[x.k]):lvM(b.it[x.k])).length,ev=lvEv(L);
  const units=[...new Set([...S].filter(u=>LVG[u]))].sort((p,q)=>(LVV(p)-LVV(q))||p.localeCompare(q));
- const syl=[...new Set([...lvPool(L,S),...lvPool(1,S),...lvPool(4,S)].filter(x=>x.tp!='s').map(x=>x.t))].slice(0,30);
  const opt=(v,o)=>o.map(([k,t])=>`<option value="${k}" ${String(v)==String(k)?'selected':''}>${t}</option>`).join('');
- const rows=E.filter(([k,e])=>!k.startsWith('laut:')).sort((p,q)=>(p[1].lv-q[1].lv)||p[0].localeCompare(q[0])).slice(0,80).map(([k,e])=>{const r=lvRet(e);return `<tr><td><b>${esc(e.n)}</b></td><td>${lvDot(e.g[0]+e.o[0],e.g[1]+e.o[1])} ${e.g[0]+e.o[0]}/${e.g[1]+e.o[1]}</td><td>${lvDot(e.i[0],e.i[1])} ${e.i[0]}/${e.i[1]}</td><td>${r[1]?lvDot(r[0],r[1])+' '+r[0]+'/'+r[1]:'⚪'}</td><td>${e.f[1]?Math.round(e.f[0]/e.f[1]*100)+'%':'–'}</td><td>${e.r[1]?e.r[0]+'/'+e.r[1]:'–'}</td><td>${e.d}</td><td>${e.x}</td><td>${(e.dy||[]).length}</td><td>${lvM(e)||lvMo(e)?'✅':''}</td></tr>`}).join('');
- const pv=b.prev,pvRows=pv?Object.entries(b.it).filter(([k])=>k.startsWith('p:')).map(([k,e])=>`${esc(e.n)} (${e.g[0]}/${e.g[1]} together, ${e.d} demos)`).join(', '):'';
+ const rows=lvItems().sort((p,q)=>(p[1].lv-q[1].lv)||p[0].localeCompare(q[0])).slice(0,80).map(([k,e])=>{const r=lvRet(e);return `<tr><td><b>${esc(e.n)}</b></td><td>${lvStatus(e)[0]}</td><td>${e.d}</td><td>${e.g[0]}/${e.g[1]}</td><td>${e.ch||0}</td><td>${e.i[0]}/${e.i[1]}</td><td>${e.tr||0}</td><td>${r[1]?r[0]+'/'+r[1]:'–'}</td><td>${e.r[0]}/${e.r[1]}</td><td>${e.o[0]}/${e.o[1]}</td><td>${(e.dy||[]).length}</td></tr>`}).join('');
+ const core=LVCORE.filter(t=>lvOK(t,S));const pv=b.prev;
+ const pickable=[...(beg?B.seq.slice(0,B.n+1):[]),...lvPool(L,S).slice(0,24)].filter((x,i,A)=>A.findIndex(y=>y.k==x.k)==i);
  return `<div class="row" style="justify-content:space-between;margin:0"><h2 style="margin:0">🔗 Laute verbinden — Fortschritt</h2><button class="btn" data-lv="child">← Zurück zum Üben</button></div>
- <p class="lvadv">${esc(lvAdvice())}</p>
- <div class="kpis"><div class="kpi"><b>${L}</b><span>level now: ${esc(LVL[L][1])}</span></div><div class="kpi"><b>${mast} / ${P.length}</b><span>mastered at this level (need ${Math.min(c.items,P.length)}, on ${c.days} days, plus one unfamiliar item read alone: ${(b.unf[L]||0)?'✓':'not yet'})</span></div><div class="kpi"><b>${E.filter(([,e])=>lvM(e)).length}</b><span>items read alone securely</span></div><div class="kpi"><b>${days}</b><span>days practised · ${mins} min</span></div></div>
- <h3>Settings</h3><p><label>Daily intensity <select data-lvsel="mode">${opt(b.mode,[['int','Intensiv – about 5–7 min, short activities'],['norm','Normal – about 3–4 min'],['wdh','Wiederholung – about 1–2 min']])}</select></label></p>
- <p><label>Start at level <select data-lvsel="min">${opt(b.min,LVL.map((l,i)=>[i,i+': '+l[1]+(lvAvail(i,S)?'':' (not possible with his letters yet)')]))}</select></label> <small class="hint">Default 0. Only move up if he truly blends these already – lower levels are then skipped.</small></p>
- <p><label>Mastery: <select data-lvsel="pct">${opt(c.pct,[[70,'70%'],[80,'80%'],[90,'90%']])}</select> alone, over at least <select data-lvsel="att">${opt(c.att,[[2,'2'],[3,'3'],[4,'4'],[5,'5']])}</select> attempts, on <select data-lvsel="days">${opt(c.days,[[1,'1 day'],[2,'2 days'],[3,'3 days']])}</select>; a level needs <select data-lvsel="items">${opt(c.items,[[3,'3'],[4,'4'],[6,'6'],[8,'8']])}</select> mastered items + one unfamiliar item read alone.</label></p>
- <p><button class="btn ${b.ttsOn?'ok':''}" data-lv="ttsOn">${b.ttsOn?'✓':'○'} Device voice may say whole syllables and words</button> <small class="hint">Isolated sounds and slow blends are never spoken by the device voice (it would say letter names). Turn this off to use only your own voice and recordings.</small></p>
- <h3>Progress per syllable / word</h3><p class="hint">Together = guided reading or listening tasks · Alone = adult-confirmed independent reading (no help) · Kept = read alone again on a later day · First try = first attempt in a task · Recognised = hear/see/compare tasks · Demos = how often he asked for a demonstration · Hard = “Noch einmal” · Days = days with independent success. 🟢 ≥80% · 🟡 partly · 🔴 not yet · ⚪ not tried.</p>
- ${rows?`<div class="scroll"><table class="dash"><thead><tr><th>Item</th><th>Together</th><th>Alone</th><th>Kept</th><th>First try</th><th>Recognised</th><th>Demos</th><th>Hard</th><th>Days</th><th>Mastered</th></tr></thead><tbody>${rows}</tbody></table></div>`:'<p class="hint">Nothing yet.</p>'}
- ${ses.length?`<h3>Sessions</h3><div class="scroll"><table class="dash"><thead><tr><th>Date</th><th>Min</th><th>Activities</th><th>Alone ✓</th><th>With help</th><th>Again</th><th></th></tr></thead><tbody>${ses.slice(-10).reverse().map(s=>`<tr><td>${s.d}</td><td>${s.min}</td><td>${s.n}/${s.of}</td><td>${s.ci}</td><td>${s.ch}</td><td>${s.ca}</td><td>${s.stop?'😴 stopped early':''}</td></tr>`).join('')}</tbody></table></div>`:''}
- <h3>🌱 Neue Laute vorsichtig kennenlernen</h3><p class="hint">Optional. His school letters stay the rule everywhere else. One new sound at a time, listening first; it never counts for levels or mastery and never “completes” by itself.</p>
+ ${lvOverview()}
+ <h3>🌱 Ganz langsam anfangen</h3><p><button class="btn ${beg?'ok':''}" data-lv="beg">${beg?'✓ An':'○ Aus'} – ein kleiner Schritt nach dem anderen</button> ${beg?`<span class="hint">Schritt ${B.stage} von 8 · gerade: <b>${esc(B.focus?B.focus.t:'–')}</b> · sicher: ${B.known.map(x=>esc(x.t)).join(', ')||'noch keine'}</span>`:b.bdone?'<span class="hint">Abgeschlossen am '+b.bdone+' – weiter mit den Stufen.</span>':''}</p>
+ <p class="hint">Beginner mode starts with one combination (Ma), repeats it in different ways (listen → watch → finger → together → alone → again after a short break) and adds the next one only after he read the current one alone in two separate sessions (later: twice in one session). Familiar items stay in every session.</p>
+ <p><label>Heute gezielt üben: <select data-lvsel="pick"><option value="">automatisch</option>${pickable.map(x=>`<option value="${x.k}" ${b.pick==x.k?'selected':''}>${esc(x.t)}</option>`).join('')}</select></label></p>
+ <div class="kpis"><div class="kpi"><b>${beg?'🌱 '+B.stage:L}</b><span>${beg?'beginner step (of 8)':'level now: '+esc(LVL[L][1])}</span></div><div class="kpi"><b>${mast} / ${P.length}</b><span>mastered at level ${L} (need ${Math.min(c.items,P.length)}; days with independent work here: ${Object.keys(L==0?ev.o:ev.ci).length}/${c.days}; transfer or delayed recall: ${ev.tr+ev.dr?'✓':'not yet'})</span></div><div class="kpi"><b>${lvItems().filter(([,e])=>lvM(e)).length}</b><span>items read alone securely</span></div><div class="kpi"><b>${days}</b><span>days practised · ${mins} min</span></div></div>
+ <h3>Settings</h3><p><label>Daily session <select data-lvsel="mode">${opt(b.mode,[['int','Intensiv – about 4–5 min'],['norm','Normal – about 3 min'],['wdh','Wiederholung – about 1–2 min']])}</select></label></p>
+ <p><label>Start at level <select data-lvsel="min">${opt(b.min,LVL.map((l,i)=>[i,i+': '+l[1]+(lvAvail(i,S)?'':' (not possible with his letters yet)')]))}</select></label></p>
+ <p><label>Mastery: <select data-lvsel="pct">${opt(c.pct,[[70,'70%'],[80,'80%'],[90,'90%']])}</select> alone, over at least <select data-lvsel="att">${opt(c.att,[[2,'2'],[3,'3'],[4,'4'],[5,'5']])}</select> attempts, on <select data-lvsel="days">${opt(c.days,[[1,'1 day'],[2,'2 days'],[3,'3 days']])}</select>; a level needs <select data-lvsel="items">${opt(c.items,[[3,'3'],[4,'4'],[6,'6'],[8,'8']])}</select> mastered items (fewer if the level has fewer).</label></p>
+ <p><button class="btn ${b.ttsOn?'ok':''}" data-lv="ttsOn">${b.ttsOn?'✓':'○'} Device voice may say whole syllables and words</button> <button class="btn ${b.insOn?'ok':''}" data-lv="insOn">${b.insOn?'✓':'○'} Spoken instructions and praise</button></p><p class="hint">German device voice: ${lvVoiceOK()?'found':'<b>not found</b> – the app uses your approved recordings or approved sound model, otherwise you speak'}. Isolated sounds and stretched blends are never spoken by the device voice.</p>
+ <h3>🎙️ Sound demonstrations – coverage and approval</h3>
+ <p class="hint">For each core syllable, the child should hear a <b>continuous</b> blend: slow (“mmmmaaaa”), moderate, then natural (“Ma”). Sources, in order: your approved recording → the approved <b>synthetic sound model</b> (generated in the browser; not a human voice – listen and approve only if it sounds right to you) → you demonstrate. Recordings stay on this device, are never uploaded and are not in the progress file. The microphone is only on while the red bar shows and stops automatically after 8 s or when you leave this page.</p>
+ <p class="hint"><b>How to record a slow blend:</b> quiet room, phone 20 cm away. Hold the first sound and glide into the vowel without a break, about 2–3 seconds: “Mmmmmaaaa”, “Lllllooo”, “Nnnnniii”. Never the letter name (“em”, “el”, “en”), no “e” in between, no pause. Then <b>natural syllable</b>: just “Ma” once, like in “Mama”. Listen back – approve ✓ only if it sounds like that; otherwise record again (🎙️ Neu) or delete.</p>
+ ${LVM.msg?`<p class="warn">${esc(LVM.msg)}</p>`:''}${LVA.ok?'':'<p class="warn">This browser does not allow storing recordings here.</p>'}
+ <div class="scroll"><table class="dash"><thead><tr><th>Syllable</th><th>Used now</th><th>Sound model</th><th>Your slow blend</th><th>Your natural syllable</th><th>Device voice</th></tr></thead><tbody>${core.map(t=>{const k=t.toLowerCase(),src=lvBlendSrc(t);return `<tr><td><b>${t}</b></td><td>${lvSrcLabel(src)}</td><td>${lvSynOK(k)?`<button class="btn" data-lv="syn" data-m="play" data-k="${k}">▶</button> <button class="btn ${b.syn[k]===1?'ok':''}" data-lv="syn" data-m="ok" data-k="${k}">✓</button> <button class="btn ${b.syn[k]===0?'no':''}" data-lv="syn" data-m="bad" data-k="${k}">✗</button>`:'–'}</td><td>${lvRecBtns('b:'+k)}</td><td>${lvRecBtns('y:'+k)}</td><td>${lvTTSBtns(k)}</td></tr>`}).join('')}</tbody></table></div>
+ <h4>Single sounds (for “Laute hören”)</h4><div class="scroll"><table class="dash"><thead><tr><th>Sound</th><th>How to say it</th><th>Your recording</th></tr></thead><tbody>${units.map(u=>`<tr><td><b>${cap1(u)}</b></td><td><small>${esc(LVG[u])}</small></td><td>${lvRecBtns('s:'+u)}</td></tr>`).join('')}</tbody></table></div>
+ <h3>Progress per item</h3><p class="hint">Heard = demonstrations · Together = guided · Helped = read with help · Alone = adult-confirmed independent · First alone = first-ever independent attempt correct (transfer) · Kept = read alone again on a later day · Recognised = hear/see tasks · Oral = listening blends.</p>
+ ${rows?`<div class="scroll"><table class="dash"><thead><tr><th>Item</th><th></th><th>Heard</th><th>Together</th><th>Helped</th><th>Alone</th><th>First alone</th><th>Kept</th><th>Recognised</th><th>Oral</th><th>Days</th></tr></thead><tbody>${rows}</tbody></table></div>`:'<p class="hint">Nothing yet.</p>'}
+ ${ses.length?`<h3>Sessions</h3><div class="scroll"><table class="dash"><thead><tr><th>Date</th><th>Min</th><th>Activities</th><th>Alone ✓</th><th>With help</th><th>Again</th><th></th></tr></thead><tbody>${ses.slice(-10).reverse().map(s=>`<tr><td>${s.d}</td><td>${s.min}</td><td>${s.n}/${s.of}</td><td>${s.ci}</td><td>${s.ch}</td><td>${s.ca}</td><td>${s.stop?'😴 stopped early':''}${s.beg?' 🌱':''}</td></tr>`).join('')}</tbody></table></div>`:''}
+ <h3>🌱 Neue Laute vorsichtig kennenlernen</h3><p class="hint">Optional. One new sound at a time, listening first; never counts for levels or mastery.</p>
  <div class="row" style="justify-content:flex-start">${LVPV.filter(u=>!S.has(u)).map(u=>`<button class="btn ${pv&&pv.u==u?'ok':''}" data-lv="pvset" data-u="${u}">${cap1(u)}</button>`).join('')||'<span class="hint">All candidate sounds are already his letters.</span>'}${pv?`<button class="btn" data-lv="pvset" data-u="">✕ End preview</button>`:''}</div>
- ${pv?`<p>Now: <b>${cap1(pv.u)}</b> since ${pv.d} – ${pv.ph?'listening + reading together':'listening only'}. ${pv.ph?'':'<button class="btn" data-lv="pvread">He hears it well → also read together</button>'} ${pvRows?'<br><small>'+pvRows+'</small>':''}</p><p class="hint">${esc(LVG[pv.u]||'')}</p>`:''}
- <h3>🎙️ Sounds and audio – please check</h3><p class="hint">The most reliable model is your own voice. Record the <b>sounds</b> (long and continuous, never the letter name) and, for each syllable, a <b>slow continuous blend</b> (“mmmmaaaa”, no gap) and the <b>syllable at normal speed</b>. Recordings stay on this device (they are not in the progress file) and work offline. Device-voice syllables are marked “ungeprüft” until you tick ✓; ✗ silences them.</p>
- ${LVA.ok?'':'<p class="warn">This browser does not allow storing recordings here. Please speak the sounds yourself.</p>'}${LVA.rec?`<p class="warn">● Recording “${esc(LVA.rk)}” – tap the red button again to stop.</p>`:''}
- <div class="scroll"><table class="dash"><thead><tr><th>Sound</th><th>How to say it</th><th>Recording</th></tr></thead><tbody>${units.map(u=>`<tr><td><b>${cap1(u)}</b></td><td><small>${esc(LVG[u])}</small></td><td>${lvRecBtns('s:'+u)}</td></tr>`).join('')}</tbody></table></div>
- <div class="scroll"><table class="dash"><thead><tr><th>Syllable</th><th>Device voice</th><th>Slow blend</th><th>Normal speed</th></tr></thead><tbody>${syl.map(t=>{const k=t.toLowerCase(),v=b.tts[k];return `<tr><td><b>${esc(t)}</b></td><td>${b.ttsOn?`<button class="btn" data-lv="tts" data-m="play" data-k="${k}">▶</button> <button class="btn ${v===1?'ok':''}" data-lv="tts" data-m="ok" data-k="${k}">✓</button> <button class="btn ${v===0?'no':''}" data-lv="tts" data-m="bad" data-k="${k}">✗</button> <small>${v===1?'checked':v===0?'off':'not checked'}</small>`:'off'}</td><td>${lvRecBtns('b:'+k)}</td><td>${lvRecBtns('y:'+k)}</td></tr>`}).join('')}</tbody></table></div>
- <h3>📖 How to demonstrate blending</h3><ol><li>Point under the first letter and say its <b>sound</b> (not its name): “mmmm”.</li><li>Keep it going (only for long sounds: m, n, l, f, s, w, sch, r).</li><li>Move your finger towards the vowel while still sounding.</li><li>Glide straight into the vowel without a break: “mmmmaaaa”.</li><li>Say it again faster: “Ma”.</li><li>Find it in a word: “Ma – ma → Mama”.</li><li>He tries alone. You only confirm what he really read himself.</li></ol>
- <p class="hint">Short sounds (t, d, b, p, k, g, z) cannot be stretched: put your mouth ready for the t and release it <b>straight</b> into the vowel – “Ta”, never “Te-a”. Never add “e” after a consonant (“me-a”), never use letter names. Phrases that help: ${LVP.map(p=>'„'+p+'“').join(' ')}</p>
- <p class="hint">Audio that needs a human check: every device-voice syllable above (✓/✗), and any recording you make (play it back once). Nothing in this list is “verified” until you have listened to it.</p>
+ ${pv?`<p>Now: <b>${cap1(pv.u)}</b> – ${pv.ph?'listening + reading together':'listening only'}. ${pv.ph?'':'<button class="btn" data-lv="pvread">He hears it well → also read together</button>'}</p>`:''}
+ <h3>📖 How to demonstrate blending</h3><ol><li>Point under the first letter and say its <b>sound</b>, not its name.</li><li><b>Long sounds</b> (m, n, l, f, s, w, sch, r): hold them and glide into the vowel without a break – “Mmm–a”.</li><li><b>Short (stop) sounds</b> (p, b, t, d, k, g): they cannot be held. Get your mouth ready and release straight into the vowel – “Ta”. Never “Te–a”.</li><li>Say it again faster: “Ma”.</li><li>Find it in a word: “Ma – ma → Mama”.</li><li>He tries alone; you only confirm what he really read himself.</li></ol>
+ <div class="scroll"><table class="dash"><thead><tr><th>Sound</th><th>How</th></tr></thead><tbody>${units.map(u=>`<tr><td><b>${cap1(u)}</b></td><td><small>${esc(LVG[u])}</small></td></tr>`).join('')}</tbody></table></div>
+ <p class="hint">Phrases that help: ${LVP.map(p=>'„'+p+'“').join(' ')}</p>
  <p><button class="btn" data-lv="reset">Reset blending progress only</button></p>`};
-const lvRecBtns=k=>`${LVA.has.has(k)?`<button class="btn" data-lv="play" data-k="${k}">▶</button> <button class="btn" data-lv="del" data-k="${k}" aria-label="Löschen">🗑</button> `:''}<button class="btn ${LVA.rec&&LVA.rk==k?'no':''}" data-lv="rec" data-k="${k}">${LVA.rec&&LVA.rk==k?'■ Stop':'🎙️'}</button>`;
-const lvChild=()=>{const b=lvB(),S=lvSet(),L=lvCur(S),s=st.lvs,D=lvDay(),doneToday=b.ses.some(x=>x.d==D),hard=Object.entries(b.it).some(([k,e])=>!k.startsWith('p:')&&e.x>0&&!lvM(e));
- const head=`<div class="row" style="justify-content:space-between;margin:0;align-items:flex-start"><div><h2 style="margin:0">🔗 Laute verbinden</h2><p class="hint" style="margin:0">Aus Lauten werden Silben. Aus Silben werden Wörter.</p></div><button class="btn" data-lv="parent">👪 Für Erwachsene</button></div>`;
+const lvRecBtns=k=>{const has=LVA.has.has(k),on=LVM.key==k&&(LVM.rec||LVM.pending),ok=lvB().rok[k];return `${has?`<button class="btn" data-lv="play" data-k="${k}" aria-label="Anhören">▶</button> <button class="btn ${ok===1?'ok':''}" data-lv="rok" data-m="ok" data-k="${k}" aria-label="Freigeben">✓</button> <button class="btn ${ok===0?'no':''}" data-lv="rok" data-m="bad" data-k="${k}" aria-label="Nicht verwenden">✗</button> <button class="btn" data-lv="del" data-k="${k}" aria-label="Löschen">🗑</button> `:''}<button class="btn ${on?'no':''}" data-lv="rec" data-k="${k}">${on?'■ Stopp':has?'🎙️ Neu':'🎙️'}</button>${has?` <small>${ok===1?'freigegeben':ok===0?'nicht verwenden':'noch nicht geprüft'}</small>`:''}`};
+const lvTTSBtns=k=>{const b=lvB(),v=b.tts[k];if(!b.ttsOn)return 'off';if(!lvVoiceOK())return 'no German voice';return `<button class="btn" data-lv="tts" data-m="play" data-k="${k}">▶</button> <button class="btn ${v===1?'ok':''}" data-lv="tts" data-m="ok" data-k="${k}">✓</button> <button class="btn ${v===0?'no':''}" data-lv="tts" data-m="bad" data-k="${k}">✗</button>`};
+const lvChild=()=>{lvValid();const b=lvB(),S=lvSet(),L=lvCur(S),s=st.lvs,D=lvDay(),doneToday=b.ses.some(x=>x.d==D&&!x.stop),hard=lvItems().some(([k,e])=>e.x>0&&!lvM(e)),beg=lvBegOn(),B=beg?lvBegState(S):null;
+ const head=`<div class="row" style="justify-content:space-between;margin:0;align-items:flex-start"><div><h2 style="margin:0">🔗 Laute verbinden</h2><p class="hint" style="margin:0">Aus Lauten werden Silben. Aus Silben werden Wörter.</p></div><div class="row" style="margin:0"><button class="btn ${beg?'ok':''}" data-lv="beg" title="Für Erwachsene">🌱 Ganz langsam anfangen: ${beg?'an':'aus'}</button><button class="btn" data-lv="parent">👪 Für Erwachsene</button></div></div>`;
  if(s&&!s.fin&&s.d==D){const a=s.q[s.i];return head+`<div class="lvbar"><div class="dots">${s.q.map((_,i)=>`<i class="${i<s.i?'d':i==s.i?'c':''}"></i>`).join('')}</div><button class="btn" data-lv="stop">😴 Für heute genug</button></div><div class="instr"><button data-lv="ins" aria-label="Aufgabe vorlesen">🔊</button><p>${esc(lvIns(a))}</p></div><div class="task">${lvTV(a)}</div>`}
  const fin=s&&s.fin&&s.d==D;
- return head+(fin?`<div class="done"><div class="bigstars">${s.none?'🔗':s.stop?'😴':'⭐'}</div><h2>${s.none?'Heute gibt es hier nichts zu üben.':s.stop?'Das üben wir morgen wieder.':'Toll verbunden!'}</h2>${s.up?`<p><b>Neue Stufe: ${esc(LVL[L][0])}</b></p>`:''}</div>`:'')+
- `<div class="hero"><div><p class="hint" style="margin:0">Stufe ${L}: ${esc(LVL[L][0])}</p><h2 style="margin:0">${doneToday?'Noch eine kurze Runde?':'Heute zuerst: Laute verbinden'}</h2><p class="hint" style="margin:0">${{int:'ca. 5–7 Minuten',norm:'ca. 3–4 Minuten',wdh:'ca. 1–2 Minuten'}[doneToday?'wdh':b.mode]} · Du kannst jederzeit aufhören.</p></div><button class="nextbtn" data-lv="${doneToday?'short':'start'}">▶ Los geht’s</button></div>
+ return head+(fin?`<div class="done"><div class="bigstars">${s.none?'🔗':s.stop?'😴':'⭐'}</div><h2>${s.none?'Heute gibt es hier nichts zu üben.':s.stop?'Das üben wir morgen wieder.':'Toll verbunden!'}</h2>${s.up?`<p><b>${s.beg?'Ganz-langsam-Weg geschafft!':'Neue Stufe: '+esc(LVL[L][0])}</b></p>`:''}</div>`:'')+
+ `<div class="hero"><div><p class="hint" style="margin:0">${beg?`🌱 Schritt ${B.stage} von 8: ${esc(B.focus?B.focus.t:'')}`:`Stufe ${L}: ${esc(LVL[L][0])}`}</p><h2 style="margin:0">${doneToday?'Noch eine kurze Runde?':'Heute zuerst: Laute verbinden'}</h2><p class="hint" style="margin:0">${doneToday?'ca. 1–2 Minuten':beg?'ca. 3–5 Minuten':{int:'ca. 4–5 Minuten',norm:'ca. 3 Minuten',wdh:'ca. 1–2 Minuten'}[b.mode]} · Du kannst jederzeit aufhören.</p></div><button class="nextbtn" data-lv="${doneToday?'short':'start'}">▶ Los geht’s</button></div>
  <div class="row" style="justify-content:flex-start">${hard?'<button class="btn" data-lv="fehler">🎯 Fehler gezielt üben</button>':''}${b.prev?`<button class="btn" data-lv="prev">🌱 Neuer Laut: ${cap1(b.prev.u)}</button>`:''}</div>`};
 views.verbinden=()=>st.lvv=='p'?lvParent():lvChild();
 SV.lvx=s=>lvTV(s.a,'',1);INS.lvx=s=>lvIns(s.a)||'Laute verbinden';SK.lvx='dec';
-stage.addEventListener('click',e=>{const b=e.target.closest('[data-lv]');if(!b||!stage.contains(b))return;e.stopImmediatePropagation();const d=b.dataset;if(d.lv=='ins'){const a=lvCtx();if(a)say(lvIns(a));return}lvAct(d.lv,b,d)},true);
+stage.addEventListener('click',e=>{const b=e.target.closest('[data-lv]');if(!b||!stage.contains(b))return;e.stopImmediatePropagation();const d=b.dataset;if(d.lv=='ins'){const a=lvCtx();if(a)lvTalk(lvIns(a));return}lvAct(d.lv,b,d)},true);
 stage.addEventListener('keydown',e=>{const t=e.target;if(t&&t.id=='lvt'&&(e.key=='Enter'||e.key==' ')){e.preventDefault();lvAct('tap',t,t.dataset)}});
-stage.addEventListener('input',e=>{const t=e.target;if(t.id!='lvr')return;const a=lvCtx();if(!a)return;cancelAnimationFrame(lvRAF);clearTimeout(lvRAF);a.p=t.value/100;a.man=1;if(a.m=='C')a.h=1;lvDraw(a.p)});
-stage.addEventListener('change',e=>{const t=e.target;if(!t.dataset||!t.dataset.lvsel)return;const b=lvB(),k=t.dataset.lvsel;if(k=='mode')b.mode=t.value;else if(k=='min')b.min=+t.value;else b.cfg[k]=+t.value;save();render()});
+stage.addEventListener('input',e=>{const t=e.target;if(t.id!='lvr')return;const a=lvCtx();if(!a)return;cancelAnimationFrame(lvRAF);clearTimeout(lvRAF);a.p=t.value/100;a.man=1;if(a.m=='C')a.h=1;lvDraw(a.p);const x=a.it[a.i];if(x)lvLive(x.x||x,a.p)});
+stage.addEventListener('change',e=>{const t=e.target;if(t.id=='lvr'){save();return}if(!t.dataset||!t.dataset.lvsel)return;const b=lvB(),k=t.dataset.lvsel;if(k=='mode')b.mode=t.value;else if(k=='min')b.min=+t.value;else if(k=='pick'){b.pick=t.value||null;if(st.lvs&&!st.lvs.fin)st.lvs=null}else b.cfg[k]=+t.value;save();render()});
 const lvHome=()=>{const b=lvB(),D=lvDay(),done=b.ses.some(x=>x.d==D&&!x.stop),s=st.lvs,run=s&&!s.fin&&s.d==D;return done?`<p class="hint" style="margin:0 0 10px">✓ Laute verbinden heute geschafft · <button class="linkb" data-lv="go">noch eine kurze Runde</button></p>`:`<div class="lvhome"><div><b>🔗 Laute verbinden</b><p class="hint" style="margin:0">${run?`Weiter – Aufgabe ${s.i+1} von ${s.q.length}`:'Heute zuerst: Aus Lauten werden Silben.'}</p></div><button class="btn go lvgo" data-lv="go">▶ ${run?'Weiter verbinden':'Zuerst: Laute verbinden'}</button></div>`};
 lvLoadKeys();
 const start=dat=>{if(dat&&dat.tab)Object.assign(st,dat,{stars:Math.max(st.stars,dat.stars||0)});migrate();if(!STORE&&!window.claude?.hot)$('storeWarn').hidden=false;syncCtl();const h=location.hash.slice(1);if(T.includes(h))st.tab=h;if(st.tab=='lektion'&&!st.les)st.tab='start';$('kidname').value=st.name||'';render()};
@@ -1406,7 +1572,7 @@ const swingTest=()=>speak([{t:'ma',k:'syl',p:550},{t:'ma',k:'syl',p:550},{t:'Mam
 $('kidname').addEventListener('input',e=>{st.name=e.target.value.slice(0,40);save()});
 $('unlock').addEventListener('click',()=>{st.unlock=!st.unlock;$('unlock').textContent=st.unlock?'Lektionen wieder sperren':'Alle Lektionen freischalten';save();render()});
 window.__lesen={st:()=>st,LS,build,newRun,render,cur,setLes:r=>{st.les=r;st.tab='lektion';render()},BANK,GEN,pats,spellOK,patsAt,learned,okW,dfb,migrate,repairLes,nextIdx,locked,covered,snap,gate,srsBad,srsGood,revStep,X2,WB,spl,ASWOK,EX:()=>({S,SENTS,YNP,RH,KL2,SF,SL,YN,MT,NM,VI,OB,VT,miniStory,SX,MYW,MYS,slist,ik,newQ,req,plain,IRR,CS,VS,CONS,VOW})};
-window.__lesen.LV={lvU,lvCls,lvPool,lvCur,lvSet,lvB,lvM,lvMo,lvSessionPlan,lvRec,lvAct,lvCtx,lvTTSok,lvSay,lvAdvice,lvLevelUp,lvStairs,lvWords,lvChoose,lvSchoolStep,lvFehlerPlan,LVROBO,LVSENT,LVL,LVF,LVA,ASW,setDay:d=>{LVDAY=d}};
+window.__lesen.LV={lvU,lvCls,lvPool,lvCur,lvSet,lvB,lvM,lvMo,lvSessionPlan,lvRec,lvAct,lvCtx,lvTTSok,lvAdvice,lvAudio,lvCanHear,lvBlendSrc,lvStopAudio,lvPh,lvCue,lvTip,lvBegSeq,lvBegState,lvBegPlan,lvBegOn,lvPicWords,lvSynPlay,lvSynOK,lvStatus,lvOverview,lvValid,lvStart,LVM,LVSY,LVCORE,LVNAMES,lvMicStop,lvMicStart,lvSK,lvEv,lvAllDone,lvTop,lvMx,setVO:v=>{LVVO=v},setSim:v=>{LVSIM=v},lvLevelUp,lvStairs,lvWords,lvChoose,lvSchoolStep,lvFehlerPlan,LVROBO,LVSENT,LVL,LVF,LVA,ASW,setDay:d=>{LVDAY=d}};
 window.claude?.hot?.snapshot(()=>st);
 window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
 }
