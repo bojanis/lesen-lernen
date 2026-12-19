@@ -352,12 +352,12 @@ const wlist=()=>{const x=SX(),f=a=>x?a.filter(w=>!IRR.has(w[0])&&okW(w[0],x)):a;
 const storyDone=i=>S[i].q.every((_,j)=>st.ans[i+'-'+j]?.done);
 const tokens=s=>s.includes('-')?s.split('-'):s.match(/sch|ch|ck|ei|au|eu|ie|./gi);
 
-const QY=q=>q.r||YN[q.a];
+const QY=q=>q.r||YN[q.a],QR=[],qrec=k=>{QR.push(k);if(QR.length>8)QR.shift()};
 const newQ=()=>{const t=st.qt,sx=SX();
- if(t=='yn'){if(sx){const r=pick(ynPool(sx),1)[0];st.q=r?{t,r,done:false,wrong:[],sk:SXK()}:{t,none:true,wrong:[],done:false,sk:SXK()};if(r)bump([ik(r)]);return}const a=pick(YN.map((_,i)=>i),1)[0];bump([ik(a)]);st.q={t,a,done:false,wrong:0,sk:SXK()};return}
+ if(t=='yn'){if(sx){const r=pick(ynPool(sx),1)[0];st.q=r?{t,r,done:false,wrong:[],sk:SXK()}:{t,none:true,wrong:[],done:false,sk:SXK()};if(r)bump([ik(r)]);return}const yi=YN.map((_,i)=>i),yf=yi.filter(i=>!QR.includes('y'+i)),a=pick(yf.length?yf:yi,1)[0];qrec('y'+a);bump([ik(a)]);st.q={t,a,done:false,wrong:0,sk:SXK()};return}
  let pool=sx?MYW():WL[st.ql].w;if(t=='puzzle'&&(sx||st.ql==2))pool=pool.filter(w=>w[0].length>2);
- const ai=pool.indexOf(pick(pool,1)[0]),idx=ai<0?[]:[ai];for(const i of shuffle(pool.map((_,i)=>i)))if(idx.length<3&&!idx.some(j=>pool[j][1]==pool[i][1]||pool[j][0]==pool[i][0]))idx.push(i);
- if(idx.length<3){st.q={t,pool:st.ql,none:true,wrong:[],done:false,sk:SXK()};return}bump([ik(pool[ai])]);
+ const qf=pool.filter(w=>!QR.includes(w[0])),ai=pool.indexOf(pick(qf.length>=3?qf:pool,1)[0]),idx=ai<0?[]:[ai];for(const i of shuffle(pool.map((_,i)=>i)))if(idx.length<3&&!idx.some(j=>pool[j][1]==pool[i][1]||pool[j][0]==pool[i][0]))idx.push(i);
+ if(idx.length<3){st.q={t,pool:st.ql,none:true,wrong:[],done:false,sk:SXK()};return}bump([ik(pool[ai])]);qrec(pool[ai][0]);
  const q={t,pool:st.ql,a:pool[ai],opts:shuffle(idx).map(i=>pool[i]),wrong:[],done:false,sk:SXK()};
  if(t=='puzzle'){q.target=tokens(q.a[2]);q.tiles=shuffle(q.target.map((x,i)=>({x,i})));q.used=[];q.miss=0}
  st.q=q};
@@ -468,10 +468,10 @@ const SENTS=[...ES,...SL[1].s,...SL[2].s],YNP=[...YN,...EYN];
 const IKC=new WeakMap(),ik=x=>{if(x==null)return '';if(typeof x=='number')return YNP[x]?ik(YNP[x]):'#'+x;if(typeof x=='string')return plain(x);if(typeof x!='object')return String(x);let k=IKC.get(x);if(k!=null)return k;
  k=Array.isArray(x)?(Array.isArray(x[0])?ik(x[0]):ik(x.find(y=>typeof y=='string'&&/\p{L}/u.test(y))??'')):x.sn!=null?'s#'+x.sn:x.t!=null?ik(x.t):x.a!=null?ik(x.a):x.w!=null?ik(x.w):'';IKC.set(x,k);return k};
 let UC=null;
-const pick=(a,n)=>{const u=st.usec||{},r=a.map(x=>[(u[ik(x)]||0)+Math.random()*.9,x]).sort((p,q)=>p[0]-q[0]).slice(0,n).map(p=>p[1]);if(UC)r.forEach(x=>UC.add(ik(x)));return r};
+const pick=(a,n,ns='')=>{const u=st.usec||{},r=a.map(x=>[(u[ns+ik(x)]||0)+Math.random()*.9,x]).sort((p,q)=>p[0]-q[0]).slice(0,n).map(p=>p[1]);if(UC)r.forEach(x=>UC.add(ns+ik(x)));return r},wpick=(a,n)=>pick(a,n,'w:');
 const bump=keys=>{const u=st.usec=st.usec&&typeof st.usec=='object'?st.usec:{};keys.forEach(k=>{if(k)u[k]=(u[k]||0)+1});const K=Object.keys(u);if(K.length>3000)K.forEach(k=>{u[k]=Math.floor(u[k]/2);if(!u[k])delete u[k]})};
-const usedKeys=steps=>{const K=new Set(),add=x=>{if(x==null)return;K.add(ik(x));if(typeof x=='object'&&!Array.isArray(x))['a','w','t'].forEach(p=>{if(x[p]!=null)K.add(ik(x[p]))})};
- steps.forEach(s=>{['list','rounds','items','lines','qs'].forEach(p=>{if(Array.isArray(s[p]))s[p].forEach(add)});if(s.an)add(s.an);if(s.mt)K.add(s.mt);if(s.k=='story')K.add('s#'+s.n)});K.delete('');return K};
+const usedKeys=steps=>{const K=new Set(),add=(x,ns)=>{if(x==null)return;K.add(ns+ik(x));if(typeof x=='object'&&!Array.isArray(x))['a','w','t'].forEach(p=>{if(x[p]!=null)K.add(ns+ik(x[p]))})};
+ steps.forEach(s=>{const ns=s.k=='schreib'||s.k=='diktat'?'w:':'';['list','rounds','items','lines','qs'].forEach(p=>{if(Array.isArray(s[p]))s[p].forEach(x=>add(x,ns))});if(s.an)add(s.an,'');if(s.mt){K.add(s.mt);K.add(ik(s.t))}if(s.k=='story')K.add('s#'+s.n)});K.delete('');return K};
 const uniq=(a,n,not=[])=>{const out=[],seen=new Set(not);for(const w of shuffle(a)){if(!seen.has(w[1])){seen.add(w[1]);out.push(w)}if(out.length==n)break}return out};
 
 /* mini stories: 4-6 sentences about one child, made only from words he can read. Then: "Steht das in der Geschichte?" */
@@ -580,7 +580,7 @@ const build=li=>{const D=LS[li],set=learned(D.u),out=[],pool=BANK.filter(w=>okW(
  const G=D.k=='let'?(D.g.some(g=>!SCH().has(g.toLowerCase()))?D.g.filter(g=>!SCH().has(g.toLowerCase())):D.g):null,neu=G?new Set(G.map(g=>g.toLowerCase())):null,hasNew=w=>!neu||[...req(w)].some(r=>neu.has(r)),newW=pool.filter(w=>hasNew(w[0]));
  const sp=sentPool(set),yp=ynPool(set),allYN=YN.map((_,i)=>i),ps=psAt(D.u),spool=pool.filter(w=>spellOK(w[0],set,ps)),snew=spool.filter(w=>hasNew(w[0]));
  /* syllable building of long words: only words whose spelling rules are allowed; fill with rule-free long words */
- const sylPick=(base,n)=>{const a=pick(base.filter(w=>spellOK(w[0],set,ps)),n);return a.concat(pick(BANK.filter(w=>!a.includes(w)&&w[2].split('-').length>=3&&spellOK(w[0],set,ps)),n-a.length))};
+ const sylPick=(base,n)=>{const a=wpick(base.filter(w=>spellOK(w[0],set,ps)),n);return a.concat(wpick(BANK.filter(w=>!a.includes(w)&&w[2].split('-').length>=3&&spellOK(w[0],set,ps)),n-a.length))};
  if(D.k!='check'&&D.k!='final')out.push(...revStep(set,ps));
  if(D.k=='let'){
   G.forEach(g=>{out.push({k:'laut',g});const a=anlautStep(g);if(a)out.push(a);out.push({k:'trace',items:[...new Set([g,g.toLowerCase()])],i:0})});
@@ -588,28 +588,28 @@ const build=li=>{const D=LS[li],set=learned(D.u),out=[],pool=BANK.filter(w=>okW(
   const sl=silbenList(set,neu);if(sl.length)out.push({k:'silben',list:sl,heard:[]});const bl=blendStep(sl,pool);if(bl)out.push(bl);
   const ww=[...pick(newW,5),...pick(pool.filter(w=>!hasNew(w[0])),2)];if(ww.length)out.push({k:'woerter',list:ww,i:0});
   if(pool.length>=2)out.push(bildStep(pick(newW.length>=2?newW:pool,4)));
-  const sw=pick((snew.length?snew:spool).filter(w=>w[0].length<=7),3);if(sw.length)out.push(schreibStep(sw,set));
+  const sw=wpick((snew.length?snew:spool).filter(w=>w[0].length<=7),3);if(sw.length)out.push(schreibStep(sw,set));
   const ns=sp.filter(s=>hasNew(plain(s[0])));const ss=pick(ns.length?ns:sp,2);if(ss.length)out.push({k:'saetze',list:ss,i:0});
   if(yp.length>=2)out.push(ynStep(pick(yp,3)));{const ms=miniStory(set);if(ms)out.push(ms)}
   const pz=sp.filter(s=>s[0].split(' ').length<=5);if(D.u>=5&&pz.length)out.push(puzStep(pick(pz,2).map(s=>s[0])));
-  if(D.u>=10){const dk=pick((snew.length?snew:spool).filter(w=>w[0].length<=6&&!w[0].includes(' ')),2);if(dk.length)out.push(diktatStep(dk))}
+  if(D.u>=10){const dk=wpick((snew.length?snew:spool).filter(w=>w[0].length<=6&&!w[0].includes(' ')),2);if(dk.length)out.push(diktatStep(dk))}
   if(D.u>=5)out.push(flinkStep(pick(pool.filter(w=>w[2].split('-').length<=2),8).map(w=>w[2])));
   out.push({k:'papier',lines:[G.map(g=>g==g.toLowerCase()?g:g+' '+g.toLowerCase()).join('    '),...sw.slice(0,2).map(w=>w[0])]});
  }else if(D.k=='check'){
-  out.push(reimStep(),{k:'woerter',list:pick(pool,8),i:0},bildStep(pick(pool,6)),schreibStep(pick(spool.filter(w=>w[0].length<=7),4),set));
+  out.push(reimStep(),{k:'woerter',list:pick(pool,8),i:0},bildStep(pick(pool,6)),schreibStep(wpick(spool.filter(w=>w[0].length<=7),4),set));
   if(yp.length>=3)out.push(ynStep(pick(yp,4)));{const ms=miniStory(set);if(ms)out.push(ms)}const pz=sp.filter(s=>s[0].split(' ').length<=6);if(pz.length)out.push(puzStep(pick(pz,2).map(s=>s[0])));
-  if(D.u>=10)out.push(diktatStep(pick(spool.filter(w=>w[0].length<=6),3)));out.push(flinkStep(pick(pool.filter(w=>w[2].split('-').length<=3),10).map(w=>w[2])));
+  if(D.u>=10)out.push(diktatStep(wpick(spool.filter(w=>w[0].length<=6),3)));out.push(flinkStep(pick(pool.filter(w=>w[2].split('-').length<=3),10).map(w=>w[2])));
  }else if(D.k=='pat'){const P=D.p,pw=pool.filter(w=>pats(w[0]).has(P)&&spellOK(w[0],set,ps));
   out.push({k:'regel',p:P,done:true});if(P=='dopp')out.push(kl2Step());const lk=lueckeStep(P,pw,set,ps);if(lk)out.push(lk);
-  out.push({k:'woerter',list:pick(pw,6),i:0});const sw=pick(pw.filter(w=>w[0].length<=8),3);if(sw.length)out.push(schreibStep(sw,set));
-  const dk=pick(pw.filter(w=>w[0].length<=7),3);if(dk.length)out.push(diktatStep(dk));out.push({k:'papier',lines:pick(pw,3).map(w=>w[0])});
+  out.push({k:'woerter',list:pick(pw,6),i:0});const sw=wpick(pw.filter(w=>w[0].length<=8),3);if(sw.length)out.push(schreibStep(sw,set));
+  const dk=wpick(pw.filter(w=>w[0].length<=7),3);if(dk.length)out.push(diktatStep(dk));out.push({k:'papier',lines:pick(pw,3).map(w=>w[0])});
  }else if(D.k=='long'){const lw=[...WL[3].w,...WL[4].w].filter(w=>!IRR.has(w[0]));
-  out.push({k:'woerter',list:pick(lw,6),i:0},bildStep(pick(lw,5)),schreibStep(sylPick(lw,3),set,true),{k:'saetze',list:pick(SL[2].s,3),i:0},ynStep(pick(allYN,4)),diktatStep(pick(BANK.filter(w=>w[0].length>=5&&w[0].length<=8&&spellOK(w[0],set,ps)),2)),flinkStep(pick(lw,6).map(w=>w[2])),{k:'papier',lines:pick(lw,3).map(w=>w[0])});
+  out.push({k:'woerter',list:pick(lw,6),i:0},bildStep(pick(lw,5)),schreibStep(sylPick(lw,3),set,true),{k:'saetze',list:pick(SL[2].s,3),i:0},ynStep(pick(allYN,4)),diktatStep(wpick(BANK.filter(w=>w[0].length>=5&&w[0].length<=8&&spellOK(w[0],set,ps)),2)),flinkStep(pick(lw,6).map(w=>w[2])),{k:'papier',lines:pick(lw,3).map(w=>w[0])});
  }else if(D.k=='sent'){const S_=SL[D.lv].s;
   out.push({k:'saetze',list:pick(S_,5),i:0},ynStep(pick(allYN,5)),...[miniStory(set)].filter(Boolean),puzStep(D.lv==2?pick(SL[2].s,3).map(s=>s[0]):[...pick(SL[2].s,1),...pick(SL[3].s,1)].map(s=>s[0])),flinkStep(pick(S_,3).map(s=>s[0])),{k:'papier',lines:[plain(pick(S_,1)[0][0])]});
  }else if(D.k=='story'){const ids=st.path.done[li]?(()=>{const lv=new Set(D.s.map(i=>S[i].lv));return pick(S.map((x,i)=>({sn:i})).filter(o=>o.sn!=SF&&lv.has(S[o.sn].lv)),2).map(o=>o.sn)})():D.s;ids.forEach(i=>out.push({k:'story',n:i,ans:{}}));const s1=S[ids[0]].s.filter(x=>x.split(' ').length<=7);if(s1.length)out.push(puzStep(pick(s1,1)));
   out.push({k:'papier',retell:true,lines:['Was hat dir gefallen?','Schreib einen Satz dazu.']});
- }else{out.push(bildStep(pick(WL[4].w.filter(w=>!IRR.has(w[0])),5)),schreibStep(sylPick(WL[3].w,3),set,true),ynStep(pick(allYN,5)),diktatStep(pick(BANK.filter(w=>w[0].length>=4&&w[0].length<=8&&spellOK(w[0],set,ps)),3)),{k:'story',n:SF,ans:{}},puzStep(pick(SL[3].s,1).map(s=>s[0])),{k:'papier',retell:true,lines:['Ich kann lesen und schreiben!']})}
+ }else{out.push(bildStep(pick(WL[4].w.filter(w=>!IRR.has(w[0])),5)),schreibStep(sylPick(WL[3].w,3),set,true),ynStep(pick(allYN,5)),diktatStep(wpick(BANK.filter(w=>w[0].length>=4&&w[0].length<=8&&spellOK(w[0],set,ps)),3)),{k:'story',n:SF,ans:{}},puzStep(pick(SL[3].s,1).map(s=>s[0])),{k:'papier',retell:true,lines:['Ich kann lesen und schreiben!']})}
  out.push({k:'fertig',done:true});if(D.k=='final')out.push({k:'urkunde',done:true});
  return tidy(out,ps,spool)};
 const SCHOOL={k:'school',n:'Schulbuchstaben',u:LAST};
@@ -623,12 +623,12 @@ const buildSchool=()=>{const sc=st.school||[],set=new Set(sc),out=[],newest=sc.s
  const sl=sylMix(set,neu);if(sl.length)out.push({k:'silben',list:sl,heard:[]});const bl=blendStep(sl,pool);if(bl)out.push(bl);
  const ww=[...pick(newW,4)];ww.push(...pick(pool.filter(w=>!ww.includes(w)),7-ww.length));if(ww.length)out.push({k:'woerter',list:ww,i:0});
  if(pool.length>=2)out.push(bildStep(pick(pool,4)));
- const sw=pick(spool.filter(w=>w[0].length<=7),3);if(sw.length)out.push(schreibStep(sw,set));
+ const sw=wpick(spool.filter(w=>w[0].length<=7),3);if(sw.length)out.push(schreibStep(sw,set));
  if(sp.length)out.push({k:'saetze',list:pick(sp,3),i:0});
  if(yp.length>=2)out.push(ynStep(pick(yp,3)));{const ms=miniStory(set);if(ms)out.push(ms)}
  const pz=sp.filter(x=>x[0].split(' ').length<=5);if(pz.length)out.push(puzStep(pick(pz,2).map(x=>x[0])));
  if(pool.length>=4)out.push(flinkStep(pick(pool.filter(w=>w[2].split('-').length<=2),8).map(w=>w[2])));
- if(sc.length>=10){const dk=pick(spool.filter(w=>w[0].length<=6),2);if(dk.length)out.push(diktatStep(dk))}
+ if(sc.length>=10){const dk=wpick(spool.filter(w=>w[0].length<=6),2);if(dk.length)out.push(diktatStep(dk))}
  const pl=[...pick(spool.length?spool:pool,2).map(w=>w[0]),...pick(pz,1).map(x=>plain(x[0]))];out.push({k:'papier',lines:pl.length?pl:[(newest.length?newest:sc).map(g=>cap(g)+' '+g).join('    ')]});
  out.push({k:'fertig',done:true});return tidy(out,new Set(st.schoolPat||[]),spool)};
 /* last pass over every lesson: copy lines only with allowed spelling rules (school switch), and no empty exercise (no dead end) */
