@@ -338,7 +338,7 @@ const ALLW=Object.values(WL).flatMap(l=>l.w),SN=Object.values(SL).reduce((n,l)=>
 /* ---------- state ---------- */
 let st={tab:'start',li:12,flash:'Ma',wl:1,wi:0,shown:false,sl:1,si:0,sshown:false,story:0,qt:'bild',ql:1,q:null,stars:0,seen:[],read:[],sread:[],ans:{},help:true,mast:{},prac:[],speech:{rate:'slow',voice:''},path:{cur:0,done:{}},les:null,log:{},flu:[],mins:0,school:[],schoolSync:true,schoolSeen:[],slog:[],name:'',unlock:false,srs:{},pchk:{},schoolPat:[],vloc:false,lvb:null,lvs:null,lvv:''};
 const DEF=JSON.parse(JSON.stringify(st));
-const APPV='2026-12-22';/* app build: before a new build first touches the saved progress, a copy is kept (parent page: restore) */
+const APPV='2026-12-23';/* app build: before a new build first touches the saved progress, a copy is kept (parent page: restore) */
 try{const raw=localStorage.getItem('lesenV2'),s=JSON.parse(raw||'null');if(s){Object.assign(st,s);if(s.app!==APPV){try{localStorage.setItem('lesenV2_bak',raw);localStorage.setItem('lesenV2_bakd',JSON.stringify({d:new Date().toISOString(),from:s.app||'2026-12-early'}))}catch(e){}}}else st.stars=+localStorage.getItem('lesenStars')||0}catch(e){}
 st.app=APPV;
 let STORE=true;try{localStorage.setItem('lesenT','1');localStorage.removeItem('lesenT')}catch(e){STORE=false}
@@ -1090,6 +1090,8 @@ const PHS={m:'mmm',n:'nnn',l:'lll',f:'fff',w:'www',v:'fff',s:'sss',ß:'sss',sch:
 const PHK=new Set(['p','b','t','d','k','g','c','ck']),PHA={z:'ts',tz:'ts',pf:'pf',qu:'kw',x:'ks'};
 const PHV=new Set(['a','e','i','o','u','y']),PHU=new Set(['ä','ö','ü']),PHD=new Set(['au','ei','eu','äu','ai']),PHL=new Set(['ie','aa','ee','oo']);
 /* info for unit j of word w: cat = sus | stop | aff | vow | uml | diph | long ; sound text for the adult; notes */
+/* short vowel although only one consonant follows: common short words and names */
+const LVSHORT=new Set(['am','an','im','in','um','ab','ob','es','mit','hat','bis','das','was','ist','und','tim','tom']);
 const lvPh=(us,j)=>{const raw=us[j],u=raw.toLowerCase(),nx=(us[j+1]||'').toLowerCase(),pv=(us[j-1]||'').toLowerCase(),last=j==us.length-1;
  if(u=='s'&&j==0&&/^[tp]$/.test(nx))return {cat:'sus',snd:'sch',note:'st'};
  if(u=='s')return {cat:'sus',snd:j==0||PHV.has(pv)&&(PHV.has(nx)||PHD.has(nx))?'sss':'sss'};
@@ -1102,7 +1104,7 @@ const lvPh=(us,j)=>{const raw=us[j],u=raw.toLowerCase(),nx=(us[j+1]||'').toLower
  if(PHL.has(u))return {cat:'long',snd:u=='ie'?'ii':u[0]+u[0]};
  if(/^[aeiouäöü]h$/.test(u))return {cat:'long',snd:u[0]+u[0],note:'h'};
  if(PHU.has(u))return {cat:'uml',snd:u};
- if(PHV.has(u)){/* length: short before a double consonant / ck / tz / two consonants; long when open */const rest=us.slice(j+1).map(x=>x.toLowerCase());const n1=rest[0]||'',n2=rest[1]||'';const short=/^([bdfglmnprst])\1$|^(ck|tz)$/.test(n1)||n1&&n2&&!PHV.has(n1)&&!PHD.has(n1)&&!PHL.has(n1)&&!PHV.has(n2)&&!PHD.has(n2)&&!PHL.has(n2)&&n2!='';return {cat:'vow',snd:short?u:u+u,len:short?'k':'l'}}
+ if(PHV.has(u)){/* length: short before a double consonant / ck / tz / two consonants; long when open */const rest=us.slice(j+1).map(x=>x.toLowerCase());const n1=rest[0]||'',n2=rest[1]||'';const short=LVSHORT.has(us.join('').toLowerCase())||/^([bdfglmnprst])\1$|^(ck|tz)$/.test(n1)||n1&&n2&&!PHV.has(n1)&&!PHD.has(n1)&&!PHL.has(n1)&&!PHV.has(n2)&&!PHD.has(n2)&&!PHL.has(n2)&&n2!='';return {cat:'vow',snd:short?u:u+u,len:short?'k':'l'}}
  return {cat:'stop',snd:u}};
 const LVV=u=>/^([aeiouäöüy]|ei|ai|au|eu|äu|ie|aa|ee|oo|[aeiouäöü]h)$/i.test(u);
 const lvCls=(u,us,j)=>{const p=Array.isArray(us)&&typeof j=='number'?lvPh(us,j):lvPh([u],0);return /vow|uml|diph|long/.test(p.cat)?'uv':p.cat=='sus'?'us':'uk'};
@@ -1114,7 +1116,13 @@ const lvTip=x=>{const t=x.t||x,us=lvU(t),out=[];if(!us.length)return '';const p0
  const multi=us.map(u=>u.toLowerCase()).find(u=>['sch','ch','ei','au','eu','äu','ie','ck','ng','qu','pf','tz','ai'].includes(u));
  if(p0.note=='st')out.push(`Am Anfang klingt ${LVUP(u0)}${us[1]} wie „sch${us[1].toLowerCase()}“.`);
  if(multi){const M={sch:'S, C und H gehören hier zusammen. Du hörst „sch“.',ch:'C und H gehören zusammen. Du hörst „ch“.',ei:'E und I gehören hier zusammen. Du hörst „ei“.',ai:'A und I gehören zusammen. Du hörst „ei“.',au:'A und U gehören hier zusammen. Du hörst „au“.',eu:'E und U gehören zusammen. Du hörst „eu“.',äu:'Ä und U gehören zusammen. Du hörst „eu“.',ie:'I und E gehören zusammen. Du hörst ein langes „i“.',ck:'C und K gehören zusammen. Du hörst ein kurzes „k“.',ng:'N und G gehören zusammen. Du hörst „ng“ wie bei Ring.',qu:'Q und U: Du hörst „kw“.',pf:'P und F: Du hörst „pf“ – ganz schnell hintereinander.',tz:'T und Z: Du hörst ein kurzes „ts“.'};out.push(M[multi])}
- if(v1>0&&!multi&&p0.note!='st'){const V=us[v1],c=lvPh(us,0);const syl=us.slice(0,v1+1).join('');if(c.cat=='sus')out.push(`Halte das ${LVUP(u0)} und gleite direkt zum ${LVUP(V)}. ${LVUP(c.snd)}–${V.toLowerCase()}. ${cap1(syl.toLowerCase())}!`);else out.push(`Das ${LVUP(u0)} ist ganz kurz. Geh sofort zum ${LVUP(V)}. ${cap1(syl.toLowerCase())}!`)}
+ if(v1>1&&!(p0.note=='st'&&v1==2)&&!us.slice(1,v1).some(u=>u.length>1)){/* consonant cluster: every sound is said, none is skipped */const cs=us.slice(0,v1),ph=cs.map((u,j)=>lvPh(us,j)),V=us[v1],pv=lvPh(us,v1),syl=us.slice(0,v1+1).join('');
+  const first=p0.note=='st'?'Halte das „sch“':ph[0].cat=='sus'?`Halte das ${cs[0].length>1?cs[0].toUpperCase():LVUP(cs[0])}`:`Das ${LVUP(cs[0])} ist ganz kurz`,mid=cs.slice(1).map(u=>`dann gleich das ${LVUP(u)}`).join(', ');
+  out.push(`${first}, ${mid} – ohne Pause – und weiter zum ${V.toLowerCase()=='ie'?'langen I':V.length>1?V.toUpperCase():LVUP(V)}. Kein Laut fällt weg: ${(()=>{const sh=pv.len=='k'&&us[v1+1]&&!LVV(us[v1+1]),n=sh?v1+2:v1+1,z=us.slice(0,n).map((u,j)=>{const p=lvPh(us,j);return p.cat=='stop'||p.cat=='aff'?p.snd+'⚡':p.snd}).map((z,j)=>j==0?cap1(z):z).join('–');return sh||n>=us.length?z+' … '+t:z+'. '+cap1(syl.toLowerCase())})()}!`)}
+ else if(v1>0&&!multi&&p0.note!='st'){const V=us[v1],c=lvPh(us,0),pv=lvPh(us,v1);const syl=us.slice(0,v1+1).join('');
+  if(pv.len=='k'&&us[v1+1]&&!LVV(us[v1+1])){/* short vowel: the next consonant follows at once – show the closed part, never the long open syllable */const ch=us.slice(0,v1+2).map((u,j)=>{const p=lvPh(us,j);return p.cat=='stop'||p.cat=='aff'?p.snd+'⚡':p.snd}).map((z,j)=>j==0?cap1(z):z).join('–');
+   out.push(`${c.cat=='sus'?`Halte das ${LVUP(u0)} und gleite`:`Das ${LVUP(u0)} ist ganz kurz. Geh sofort`} zum ${LVUP(V)} – das ${LVUP(V)} ist hier kurz, gleich kommt das ${LVUP(/^([a-zß])\1$/i.test(us[v1+1])?us[v1+1][0]:us[v1+1])}: ${ch} … ${t}!`)}
+  else if(c.cat=='sus')out.push(`Halte das ${LVUP(u0)} und gleite direkt zum ${LVUP(V)}. ${LVUP(c.snd)}–${V.toLowerCase()}. ${cap1(syl.toLowerCase())}!`);else out.push(`Das ${LVUP(u0)} ist ganz kurz. Geh sofort zum ${LVUP(V)}. ${cap1(syl.toLowerCase())}!`)}
  if(v1==0&&us[1]){const c=lvPh(us,1);out.push(c.cat=='sus'?`Sag das ${LVUP(us[0])} und gleite gleich weiter ins ${LVUP(us[1])}: ${us[0].toLowerCase()}–${c.snd}. ${t}!`:`Sag das ${LVUP(us[0])} und schließ ganz kurz mit ${LVUP(us[1])}. ${t}!`)}
  if(us.length>1&&lvPh(us,us.length-1).note=='dev')out.push(`Am Ende klingt das ${us[us.length-1]} wie ${lvPh(us,us.length-1).snd}.`);
  return out.join(' ')};
@@ -1187,7 +1195,23 @@ const lvEv=L=>{const b=lvB();return b.ev[L]||(b.ev[L]={ci:{},o:{},tr:0,dr:0})};
    or – when every item was already read alone – a delayed recall (read alone again on a later day). */
 const lvLevelUp=S=>{const b=lvB(),c=b.cfg,L=lvCur(S);if(lvAllDone(S))return false;const P=lvPool(L,S),ev=lvEv(L);
  const m=P.filter(x=>L==0?lvMox(b.it[x.k]):lvMx(b.it[x.k])).length,need=Math.min(c.items,P.length),days=Object.keys(L==0?ev.o:ev.ci).length;
- if(m>=need&&days>=c.days&&(L==0||ev.tr+ev.dr>=1)){b.ml[L]=lvDay();return true}return false};
+ if(m>=need&&days>=c.days&&(L==0||ev.tr+ev.dr>=1)){b.ml[L]=lvDay();(b.mk=b.mk||{})[L]=P.map(x=>x.k);return true}return false};
+/* items that became possible only after their level was finished (a new school letter): they get a guided introduction;
+   finished levels and earlier mastery stay as they are. b.mk[L] = the items the level had when it was finished. */
+const lvMK=(L,S)=>{const b=lvB();b.mk=b.mk||{};if(!b.mk[L])b.mk[L]=lvPool(L,S).map(x=>x.k);return b.mk[L]};
+const lvNewItems=S=>{const b=lvB(),out=[],seen=new Set();for(let L=1;L<13;L++){if(!b.ml[L]||!lvAvail(L,S))continue;const mk=new Set(lvMK(L,S));lvPool(L,S).forEach(x=>{if(!mk.has(x.k)&&!seen.has(x.k)&&!lvMx(b.it[x.k])){seen.add(x.k);out.push({...x,L})}})}return out};
+const lvNewPlan=(S,mode)=>{const b=lvB(),N=lvNewItems(S);if(!N.length)return null;const L=Math.min(...N.map(x=>x.L)),C=N.filter(x=>x.L==L);
+ const isNew=x=>!(b.it[x.k]&&(b.it[x.k].i[1]+b.it[x.k].g[1])),started=C.filter(x=>!isNew(x));let fresh=C.filter(isNew);
+ /* lowest level first; when all its new items are already introduced, the next new item may come from the next level */
+ if(!fresh.length&&started.length<=2){const Ls=[...new Set(N.map(x=>x.L))].sort((p,q)=>p-q);for(const l of Ls){const f=N.filter(x=>x.L==l&&isNew(x));if(f.length){fresh=f;break}}}
+ /* one new item each time + up to two already introduced ones */
+ const nw=lvPick(fresh,fresh.length>6?2:1),go=lvPick(started,2,'due'),focus=[...nw,...go];if(!focus.length)return null;const f0=nw[0]||go[0];
+ const known=[];for(let l=1;l<=Math.max(L,1);l++)if(lvAvail(l,S))known.push(...lvPool(l,S).filter(x=>lvMx(b.it[x.k])));
+ const easy=n=>lvPick(known.filter(x=>!focus.some(y=>y.k==x.k)),n,'easy'),sl=f0.tp=='w'||L==7||L==12?'sverb':'verbinden',tasks=[],add=t=>{if(t&&t.it&&t.it.length)tasks.push({...t,L})};
+ if(known.length)add(lvTask('allein',easy(1),'C',{warm:1}));
+ add(lvTask('langsam',[f0],'A'));add(lvTask(sl,focus.slice(0,2),'B'));if(mode=='int')add(lvTask('rutsche',[f0],'B',{man:1}));
+ add(lvTask('allein',shuffle(focus.map(x=>({...x}))),'C'));if(known.length)add(lvTask('allein',easy(1),'C',{warm:1}));
+ return lvFix(tasks,S)};
 /* one outcome – only adult confirmations and auto-checked answers count; demos / slider / "Weiter" never do */
 const lvRec=(x,code,a)=>{const b=lvB(),L=a&&a.L!=null?a.L:lvCur(),e=lvE(x,L),D=lvDay(),first=!!a&&!(x.k in (a.tr||{})),add=(arr,v)=>{if(!arr.includes(v))arr.push(v)};
  if(code=='d'){e.d++;return}
@@ -1234,12 +1258,18 @@ const lvCtxA=()=>{if(!LVSY.ok)return null;try{if(!LVSY.ctx)LVSY.ctx=new (window.
 const lvBlendSrc=x=>{const k=lvKey(x.t||x),b=lvB();if(lvRecOK('b:'+k))return 'rec';if(lvSynOK(k)&&b.syn[k]===1)return 'syn';return 'none'};
 const lvCanHear=t=>{const k=lvKey(t);return lvRecOK('y:'+k)||lvTTSok(t)||lvSynOK(k)&&lvB().syn[k]===1};
 let LVPLAY=0;
-const lvStopAudio=()=>{LVPLAY++;try{speak([])}catch(e){}if(LVA.el){try{LVA.el.pause()}catch(e){}LVA.el=null}LVSY.cur.forEach(n=>{try{n.G.m.gain.cancelScheduledValues(0);n.G.m.gain.value=0;n.G.o.stop()}catch(e){}});LVSY.cur=[];lvLiveStop()};
-const lvPlayRec=(k,rate)=>lvGet(k).then(bl=>new Promise(ok=>{if(!bl)return ok(null);const a=LVA.el=new Audio(URL.createObjectURL(bl));if(rate){a.playbackRate=rate;a.preservesPitch=true}a.onloadedmetadata=()=>ok(isFinite(a.duration)?a.duration/(rate||1):2);a.onerror=()=>ok(null);a.play().catch(()=>ok(null))}));
+/* release the one playing recording: pause, drop the source, free the object URL, wake anyone waiting for its end */
+const lvRelease=()=>{const el=LVA.el;LVA.el=null;if(el){el.onended=el.onerror=el.onloadedmetadata=null;try{el.pause()}catch(e){}try{el.removeAttribute('src');el.load()}catch(e){}}if(LVA.url){try{URL.revokeObjectURL(LVA.url)}catch(e){}LVA.url=null}if(LVA.fin){const f=LVA.fin;LVA.fin=null;f()}};
+const lvStopAudio=()=>{LVPLAY++;try{speak([])}catch(e){}lvRelease();LVSY.cur.forEach(n=>{try{n.G.m.gain.cancelScheduledValues(0);n.G.m.gain.value=0;n.G.o.stop()}catch(e){}});LVSY.cur=[];lvLiveStop()};
+/* play ONE recording (any previous one is released first). Resolves {dur, ended} or null. If audio was stopped while the
+   recording was being loaded (tok changed), nothing starts late. 'ended' resolves on real end, error or stop. */
+const lvPlayRec=(k,rate,tok=LVPLAY)=>lvGet(k).then(bl=>{if(!bl||tok!==LVPLAY)return null;lvRelease();return new Promise(ok=>{const url=URL.createObjectURL(bl),a=new Audio(url);LVA.el=a;LVA.url=url;if(rate){a.playbackRate=rate;a.preservesPitch=true}
+ let fin;const ended=new Promise(r=>fin=r);LVA.fin=fin;const done=()=>{if(LVA.el===a)lvRelease();else fin()};
+ a.onended=done;a.onerror=()=>{done();ok(null)};a.onloadedmetadata=()=>ok({dur:isFinite(a.duration)&&a.duration>0?a.duration/(rate||1):null,ended});a.play().catch(()=>{done();ok(null)})})});
 /* lvAudio(kind,text): kind 'syl' | 'word' | 'sent' | 'seg' (syllables with pauses) | 'blend' (stage slow/mid/nat).
    Returns the source used ('rec' | 'syn' | 'tts' | 'none'). 'none' = the adult speaks. */
 const lvAudio=(kind,t,stage)=>{const k=lvKey(t),b=lvB();
- if(kind=='blend'){const src=lvBlendSrc(t);if(src=='rec'){lvPlayRec(stage=='nat'&&LVA.has.has('y:'+k)&&lvRecOK('y:'+k)?'y:'+k:'b:'+k,stage=='mid'?1.7:0);return 'rec'}if(src=='syn'){const c=lvCtxA();if(!c)return 'none';LVSY.cur.push(lvSynPlay(c,c.destination,k,stage||'slow',c.currentTime+.05));return 'syn'}return 'none'}
+ if(kind=='blend'){const src=lvBlendSrc(t);if(src=='rec'){lvPlayRec(stage=='nat'&&lvRecOK('y:'+k)?'y:'+k:'b:'+k,stage=='mid'?1.7:0);return 'rec'}if(src=='syn'){const c=lvCtxA();if(!c)return 'none';LVSY.cur.push(lvSynPlay(c,c.destination,k,stage||'slow',c.currentTime+.05));return 'syn'}return 'none'}
  if(kind=='seg'){const ys=String(t).split(/\s*[-…]\s*|\s+/).filter(Boolean);if(ys.length&&ys.every(y=>lvTTSok(y))){speak(ys.map(y=>({t:y.toLowerCase(),k:'syl',p:1100})));return 'tts'}return 'none'}
  if(lvRecOK('y:'+k)){lvPlayRec('y:'+k);return 'rec'}
  if(lvTTSok(t)){if(kind=='sent'||/\s/.test(k))say(t);else speak([{t:k,k:kind=='syl'||lvU(k).length<=3?'syl':'word',p:0}]);return 'tts'}
@@ -1262,9 +1292,10 @@ const lvMicStop=keep=>{LVM.tok++;clearTimeout(LVM.timer);const r=LVM.rec,s=LVM.s
 const lvMicStart=k=>{lvMicStop(false);LVM.msg='';if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder){LVM.msg='Aufnehmen geht in diesem Browser nicht. Alles funktioniert trotzdem: Sprechen Sie die Laute selbst vor.';render();return}
  const tok=LVM.tok;LVM.pending=true;LVM.key=k;lvRecBar();render();
  navigator.mediaDevices.getUserMedia({audio:true}).then(s=>{if(tok!==LVM.tok||!lvOnRecScreen()){s.getTracks().forEach(t=>t.stop());return}
-  LVM.pending=false;LVM.stream=s;let r;try{r=new MediaRecorder(s)}catch(e){s.getTracks().forEach(t=>t.stop());LVM.msg='Aufnahme nicht möglich.';render();return}const ch=[];LVM.rec=r;
+  LVM.pending=false;LVM.stream=s;let r;try{r=new MediaRecorder(s)}catch(e){lvMicStop(false);s.getTracks().forEach(t=>t.stop());LVM.msg='Aufnahme nicht möglich. Das Mikrofon ist wieder aus.';render();return}const ch=[];LVM.rec=r;
   r.ondataavailable=e=>{if(e.data&&e.data.size)ch.push(e.data)};r.onstop=()=>{s.getTracks().forEach(t=>t.stop());if(r._keep&&ch.length){const bl=new Blob(ch,{type:r.mimeType||'audio/webm'});lvPut(k,bl).then(()=>{lvB().rok[k]=0;save();render()})}else render()};r.onerror=()=>lvMicStop(false);
-  r.start();LVM.timer=setTimeout(()=>lvMicStop(true),LVMAX);lvRecBar();render()})
+  try{r.start()}catch(e){r._keep=false;lvMicStop(false);s.getTracks().forEach(t=>t.stop());LVM.msg='Aufnahme konnte nicht starten. Das Mikrofon ist wieder aus. Alles funktioniert auch ohne Aufnahmen.';render();return}
+  LVM.timer=setTimeout(()=>lvMicStop(true),LVMAX);lvRecBar();render()})
  .catch(e=>{if(tok!==LVM.tok)return;LVM.pending=false;lvRecBar();LVM.msg=e&&e.name=='NotAllowedError'?'Kein Mikrofon-Zugriff erlaubt. Das ist in Ordnung: Alles funktioniert auch ohne Aufnahmen – sprechen Sie die Laute selbst vor.':'Kein Mikrofon gefunden. Alles funktioniert auch ohne Aufnahmen.';render()})};
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState=='hidden'){lvMicStop(false);lvStopAudio()}});
 addEventListener('pagehide',()=>{lvMicStop(false);lvStopAudio()});
@@ -1360,7 +1391,8 @@ const lvBegPlan=S=>{const b=lvB(),B=lvBegState(S);if(B.done||!B.seq.length){retu
  add(lvTask('allein',[{...f}],struggle?'B':'C',{later:1}));
  add(lvTask(fam.length?'allein':slide,fam.length?easy(1):[f],fam.length?'C':'B',{warm:1}));
  return lvFix(tasks,S)};
-const lvBegFinish=S=>{const b=lvB();if(b.bdone)return false;const B=lvBegState(S);if(!B.seq.length||!B.done)return false;b.bdone=lvDay();[0,1,2,3,4,5].forEach(l=>{if(!b.ml[l])b.ml[l]=lvDay()});b.ml[7]=b.ml[7]||0;return true};
+const lvBegFinish=S=>{const b=lvB();if(b.bdone)return false;const B=lvBegState(S);if(!B.seq.length||!B.done)return false;b.bdone=lvDay();[0,1,2,3,4,5].forEach(l=>{if(!b.ml[l])b.ml[l]=lvDay();if(l&&lvAvail(l,S))lvMK(l,S)});b.ml[7]=b.ml[7]||0;return true};
+const lvPickable=S=>{if(lvBegOn()){const B=lvBegState(S);return B.seq.slice(0,B.n+1)}const L=lvCur(S);if(L==0)return [];const all=[...lvPool(L,S)];for(let l=1;l<L;l++)if(lvAvail(l,S)&&l!=5)all.push(...lvPool(l,S));return all.filter((x,i,A)=>A.findIndex(y=>y.k==x.k)==i)};
 const lvBegOn=()=>{const b=lvB();return !!b.beg&&!b.bdone&&lvBegSeq(lvSet()).length>0};
 /* 🌱 preview sound: listening first, never in level/mastery figures */
 const LVPV=['u','f','s','au','ei','sch','eu','ie'];
@@ -1405,7 +1437,7 @@ const lvTV=(a,top='',les)=>{if(!a)return '';if(a.i>=a.it.length)return `<div cla
 /* ---------- animation ---------- */
 const RM=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
 const lvDraw=p=>{const tr=$('lvt');if(!tr)return;const us=[...tr.querySelectorAll('.lu')],n=us.length,q=p*Math.max(1,n-1);tr.style.setProperty('--p',p);
- us.forEach((u,j)=>{u.classList.toggle('on',j==0||q>=j-.5);u.classList.toggle('act',j==Math.min(n-1,Math.round(q)));if(j==0){u.style.marginLeft='0';return}let t=Math.max(0,Math.min(1,q-(j-1)));const prev=us[j-1];if(prev.classList.contains('uk'))t=Math.min(1,t*3);u.style.marginLeft=`calc(${(1-t)}*min(14vw,90px))`;const tl=prev.querySelector('.tl');if(tl)tl.style.width=prev.classList.contains('us')||prev.classList.contains('uv')?`calc(${(t<.6?t/.6:(1-t)/.4)*Math.max(0,1-t*t)}*min(10vw,60px))`:'0'});
+ us.forEach((u,j)=>{u.classList.toggle('on',j==0||q>=j-.5);u.classList.toggle('act',j==Math.min(n-1,Math.round(q)));if(j==0){u.style.marginLeft='0';return}let t=Math.max(0,Math.min(1,q-(j-1)));const prev=us[j-1];if(prev.classList.contains('uk'))t=Math.min(1,t*3);u.style.marginLeft=`calc(${(1-t)}*.7em)`;const tl=prev.querySelector('.tl');if(tl)tl.style.width=prev.classList.contains('us')||prev.classList.contains('uv')?`calc(${(t<.6?t/.6:(1-t)/.4)*Math.max(0,1-t*t)}*.45em)`:'0'});
  tr.classList.toggle('done',p>=.98);tr.dataset.ph=p<.12?0:p<.5?1:p<.98?2:3};
 let lvRAF=0;
 /* map(t) -> p lets the picture follow the sound: consonant phase, glide, vowel */
@@ -1417,6 +1449,14 @@ const lvPhMap=(x,stage)=>{const us=lvU(x.t);if(us.length!=2)return null;const [d
 const lvDemo=(a,slow)=>{const x0=a.it[a.i];if(!x0||!$('lvt'))return;const x=x0.x||x0;lvStopAudio();lvRec(x,'d',a);if(a.m=='C'){a.h=1}save();a.man=0;const tok=LVPLAY;
  if(a.f=='sverb'||x.tp=='w'||x.tp=='s'||x.tp=='f'){const ys=syls(x),T=slow?5200:3200;lvAnim(a,T,()=>{if(tok==LVPLAY)lvAudio('word',x.t)});if(ys.length>1)lvAudio('seg',ys.join(' '));return}
  const stages=slow?['slow','mid','nat']:['mid','nat'],src=lvBlendSrc(x),cue=$('lvcue');let i=0;
+ if(src=='rec'){/* parent recordings: each stage waits for the real end of its recording; the picture uses the real duration */
+  const k=lvKey(x.t),live=()=>tok===LVPLAY&&lvCtx()===a&&!!$('lvt');
+  (async()=>{for(const sg of stages){if(!live())return;let r=null;
+   if(sg=='nat'&&!lvRecOK('y:'+k)){const s=lvAudio('syl',x.t);if(s=='none'&&cue){cue.classList.remove('pulse');void cue.offsetWidth;cue.classList.add('pulse')}}
+   else r=await lvPlayRec(sg=='nat'?'y:'+k:'b:'+k,sg=='mid'?1.7:0,tok);
+   if(!live())return;const T=(r&&r.dur?r.dur:SYT[sg].reduce((p,q)=>p+q,0))*1000;
+   await Promise.all([new Promise(res=>lvAnim(a,T,res,lvPhMap(x,sg))),r?r.ended:0]);
+   if(!live())return;await new Promise(res=>{lvRAF=setTimeout(res,sg=='nat'?0:600)})}})();return}
  const run=()=>{if(tok!==LVPLAY||lvCtx()!==a||!$('lvt'))return;const sg=stages[i++];if(!sg)return;const T=SYT[sg].reduce((p,q)=>p+q,0)*1000,mp=lvPhMap(x,sg);
   if(src!='none'){lvAudio('blend',x.t,sg)}else if(sg=='nat'){const s=lvAudio('syl',x.t);if(s=='none'&&cue){cue.classList.remove('pulse');void cue.offsetWidth;cue.classList.add('pulse')}}else if(cue){cue.classList.remove('pulse');void cue.offsetWidth;cue.classList.add('pulse')}
   lvAnim(a,T,()=>{lvRAF=setTimeout(run,sg=='nat'?0:600)},mp)};run()};
@@ -1424,7 +1464,10 @@ const lvCtx=()=>{if(st.tab=='lektion'){const s=cur();return s&&s.k=='lvx'?s.a:nu
 /* a running session that no longer fits the ticked letters is dropped (history stays) */
 const lvValid=()=>{const s=st.lvs;if(s&&!s.fin&&s.sk!==lvSK(lvSet())+(s.beg?'|b':'')){st.lvs=null;return false}return true};
 let LVLAST=null;
-const lvAfterRender=()=>{if((LVM.rec||LVM.pending)&&!lvOnRecScreen())lvMicStop(false);lvRecBar();const a=lvCtx(),key=a?a.i+'|'+a.s:'';if(a!==LVLAST.a||key!==LVLAST.k){if(LVLAST.a||LVLAST.k)lvStopAudio();LVLAST={a,k:key}}if(a&&$('lvt'))lvDraw(a.p||0)};
+/* long words: shrink the letters until the widest state (sounds apart) fits the screen */
+const lvFit=()=>{const tr=$('lvt');if(!tr)return;tr.style.fontSize='';const us=[...tr.querySelectorAll('.lu')];if(us.length<2)return;lvDraw(0);const W=tr.clientWidth,wid=()=>us[us.length-1].getBoundingClientRect().right-us[0].getBoundingClientRect().left;let fs=parseFloat(getComputedStyle(tr).fontSize),k=0;while(wid()>W-4&&fs>20&&k++<40){fs*=.93;tr.style.fontSize=fs+'px'}};
+const lvAfterRender=()=>{if((LVM.rec||LVM.pending)&&!lvOnRecScreen())lvMicStop(false);lvRecBar();const a=lvCtx(),key=st.tab+'|'+st.lvv+'|'+(a?a.i+'|'+a.s:'');if(a!==LVLAST.a||key!==LVLAST.k){if(LVLAST.a||LVLAST.k)lvStopAudio();LVLAST={a,k:key}}if(a&&$('lvt')){lvFit();lvDraw(a.p||0)}};
+addEventListener('resize',()=>{const a=lvCtx();if(a&&$('lvt')){lvFit();lvDraw(a.p||0)}});
 LVLAST={a:null,k:''};
 /* ---------- actions ---------- */
 const SR=()=>{if(LVSIM)return;save();render()};
@@ -1443,13 +1486,14 @@ const lvOut=(a,v)=>{const x=a.it[a.i],it=x.x||x;if(a.v=='oral'){lvRec(it,v,a);if
   lvNextItem(a);a.msg='Das üben wir morgen wieder.'+(easy?' Jetzt etwas, das du schon kannst.':'')}};
 const lvStart=(act,S=lvSet())=>{const b=lvB();let q;let beg=false;
  if(act=='prev')q=lvPreviewPlan();else if(act=='fehler')q=lvFehlerPlan(S);else if(lvBegOn()&&act!='std'){q=lvBegPlan(S);beg=true;if(act=='short'&&q)q=q.filter(t=>!t.warm).slice(0,3)}
+ let kind=act;if(!q&&!beg&&act=='start'&&!b.pick&&lvNewItems(S).length&&(lvAllDone(S)||b.sn%2==0)){q=lvNewPlan(S,b.mode);if(q)kind='neu'}
  if(!q)q=lvSessionPlan(act=='short'?'wdh':b.mode,S),beg=false;
- b.sn++;st.lvs={d:lvDay(),q,i:0,t0:Date.now(),kind:act,sn:b.sn,beg,sk:lvSK(S)+(beg?'|b':''),fin:q.length?0:1,none:q.length?0:1};return st.lvs};
+ b.sn++;st.lvs={d:lvDay(),q,i:0,t0:Date.now(),kind,sn:b.sn,beg,sk:lvSK(S)+(beg?'|b':''),fin:q.length?0:1,none:q.length?0:1};return st.lvs};
 const lvAct=(act,b,d={})=>{lvValid();const a=lvCtx();
  if(act=='start'||act=='short'||act=='fehler'||act=='prev'||act=='std'){lvStopAudio();lvStart(act);SR();if(!LVSIM)lvAuto();return}
  if(act=='stop'){const s=st.lvs;lvStopAudio();if(s){s.fin=1;s.stop=1;lvLog(s)}SR();lvTalk('Das üben wir morgen wieder.');return}
  if(act=='parent'){lvStopAudio();st.lvv='p';if(st.tab!='verbinden')location.hash='verbinden';else render();scrollTo({top:0});return}
- if(act=='child'){lvMicStop(false);st.lvv='';render();return}
+ if(act=='child'){lvMicStop(false);lvStopAudio();st.lvv='';render();return}
  if(act=='go'){st.lvv='';location.hash='verbinden';return}
  if(act=='mode'){lvB().mode=d.m;SR();return}
  if(act=='beg'){const b_=lvB();b_.beg=!b_.beg||!!b_.bdone;if(b_.bdone&&b_.beg)b_.bdone=0;if(st.lvs&&!st.lvs.fin)st.lvs=null;SR();return}
@@ -1519,7 +1563,7 @@ const lvParent=()=>{const b=lvB(),S=lvSet(),L=lvCur(S),c=b.cfg,ses=b.ses,days=ne
  const opt=(v,o)=>o.map(([k,t])=>`<option value="${k}" ${String(v)==String(k)?'selected':''}>${t}</option>`).join('');
  const rows=lvItems().sort((p,q)=>(p[1].lv-q[1].lv)||p[0].localeCompare(q[0])).slice(0,80).map(([k,e])=>{const r=lvRet(e);return `<tr><td><b>${esc(e.n)}</b></td><td>${lvStatus(e)[0]}</td><td>${e.d}</td><td>${e.g[0]}/${e.g[1]}</td><td>${e.ch||0}</td><td>${e.i[0]}/${e.i[1]}</td><td>${e.tr||0}</td><td>${r[1]?r[0]+'/'+r[1]:'–'}</td><td>${e.r[0]}/${e.r[1]}</td><td>${e.o[0]}/${e.o[1]}</td><td>${(e.dy||[]).length}</td></tr>`}).join('');
  const core=LVCORE.filter(t=>lvOK(t,S));const pv=b.prev;
- const pickable=[...(beg?B.seq.slice(0,B.n+1):[]),...lvPool(L,S).slice(0,24)].filter((x,i,A)=>A.findIndex(y=>y.k==x.k)==i);
+ const pickable=lvPickable(S).slice(0,40);if(b.pick&&!pickable.some(x=>x.k==b.pick))b.pick=null;
  return `<div class="row" style="justify-content:space-between;margin:0"><h2 style="margin:0">🔗 Laute verbinden — Fortschritt</h2><button class="btn" data-lv="child">← Zurück zum Üben</button></div>
  ${lvOverview()}
  <h3>🌱 Ganz langsam anfangen</h3><p><button class="btn ${beg?'ok':''}" data-lv="beg">${beg?'✓ An':'○ Aus'} – ein kleiner Schritt nach dem anderen</button> ${beg?`<span class="hint">Schritt ${B.stage} von 8 · gerade: <b>${esc(B.focus?B.focus.t:'–')}</b> · sicher: ${B.known.map(x=>esc(x.t)).join(', ')||'noch keine'}</span>`:b.bdone?'<span class="hint">Abgeschlossen am '+b.bdone+' – weiter mit den Stufen.</span>':''}</p>
@@ -1572,7 +1616,7 @@ const swingTest=()=>speak([{t:'ma',k:'syl',p:550},{t:'ma',k:'syl',p:550},{t:'Mam
 $('kidname').addEventListener('input',e=>{st.name=e.target.value.slice(0,40);save()});
 $('unlock').addEventListener('click',()=>{st.unlock=!st.unlock;$('unlock').textContent=st.unlock?'Lektionen wieder sperren':'Alle Lektionen freischalten';save();render()});
 window.__lesen={st:()=>st,LS,build,newRun,render,cur,setLes:r=>{st.les=r;st.tab='lektion';render()},BANK,GEN,pats,spellOK,patsAt,learned,okW,dfb,migrate,repairLes,nextIdx,locked,covered,snap,gate,srsBad,srsGood,revStep,X2,WB,spl,ASWOK,EX:()=>({S,SENTS,YNP,RH,KL2,SF,SL,YN,MT,NM,VI,OB,VT,miniStory,SX,MYW,MYS,slist,ik,newQ,req,plain,IRR,CS,VS,CONS,VOW})};
-window.__lesen.LV={lvU,lvCls,lvPool,lvCur,lvSet,lvB,lvM,lvMo,lvSessionPlan,lvRec,lvAct,lvCtx,lvTTSok,lvAdvice,lvAudio,lvCanHear,lvBlendSrc,lvStopAudio,lvPh,lvCue,lvTip,lvBegSeq,lvBegState,lvBegPlan,lvBegOn,lvPicWords,lvSynPlay,lvSynOK,lvStatus,lvOverview,lvValid,lvStart,LVM,LVSY,LVCORE,LVNAMES,lvMicStop,lvMicStart,lvSK,lvEv,lvAllDone,lvTop,lvMx,setVO:v=>{LVVO=v},setSim:v=>{LVSIM=v},lvLevelUp,lvStairs,lvWords,lvChoose,lvSchoolStep,lvFehlerPlan,LVROBO,LVSENT,LVL,LVF,LVA,ASW,setDay:d=>{LVDAY=d}};
+window.__lesen.LV={lvU,lvCls,lvPool,lvCur,lvSet,lvB,lvM,lvMo,lvSessionPlan,lvRec,lvAct,lvCtx,lvTTSok,lvAdvice,lvAudio,lvCanHear,lvBlendSrc,lvStopAudio,lvPh,lvCue,lvTip,lvBegSeq,lvBegState,lvBegPlan,lvBegOn,lvPicWords,lvSynPlay,lvSynOK,lvStatus,lvOverview,lvValid,lvStart,LVM,LVSY,LVCORE,LVNAMES,lvMicStop,lvMicStart,lvSK,lvEv,lvAllDone,lvTop,lvMx,lvNewItems,lvNewPlan,lvPickable,lvPlayRec,lvRelease,lvDemo,lvPut,setVO:v=>{LVVO=v},setSim:v=>{LVSIM=v},lvLevelUp,lvStairs,lvWords,lvChoose,lvSchoolStep,lvFehlerPlan,LVROBO,LVSENT,LVL,LVF,LVA,ASW,setDay:d=>{LVDAY=d}};
 window.claude?.hot?.snapshot(()=>st);
 window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
 }
