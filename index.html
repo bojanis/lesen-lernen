@@ -144,6 +144,7 @@ table.carpet{border-collapse:separate;border-spacing:5px;margin:0 auto}
 .stone:disabled{opacity:.45;cursor:default}.stone .nm{font-weight:700;font-size:15px;text-align:center;line-height:1.2}.stone .stz{font-size:13px;min-height:18px}
 .free{display:flex;flex-wrap:wrap;gap:8px}.free a,.free button{background:var(--line);padding:10px 16px;border-radius:14px;color:var(--ink);text-decoration:none;font-weight:700;font-size:17px}
 .linkb{min-height:0;text-decoration:underline;font-weight:700;padding:0}
+#tfertig{background:var(--green);color:var(--on);font-size:24px;padding:14px 30px;min-height:60px}#tfertig:disabled{opacity:.35;cursor:default}
 #tc{width:100%;height:clamp(230px,42vw,330px);background:var(--card);border:3px dashed var(--line);border-radius:20px;touch-action:none;display:block}
 .skip{display:block;margin:12px auto 0;font-size:14px;color:var(--soft);text-decoration:underline;min-height:32px}
 .anchor{display:flex;gap:14px;align-items:center;justify-content:center;font-size:30px;flex-wrap:wrap}
@@ -338,7 +339,7 @@ const ALLW=Object.values(WL).flatMap(l=>l.w),SN=Object.values(SL).reduce((n,l)=>
 /* ---------- state ---------- */
 let st={tab:'start',li:12,flash:'Ma',wl:1,wi:0,shown:false,sl:1,si:0,sshown:false,story:0,qt:'bild',ql:1,q:null,stars:0,seen:[],read:[],sread:[],ans:{},help:true,mast:{},prac:[],speech:{rate:'slow',voice:''},path:{cur:0,done:{}},les:null,log:{},flu:[],mins:0,school:[],schoolSync:true,schoolSeen:[],slog:[],name:'',unlock:false,srs:{},pchk:{},schoolPat:[],vloc:false,lvb:null,lvs:null,lvv:''};
 const DEF=JSON.parse(JSON.stringify(st));
-const APPV='2026-12-23';/* app build: before a new build first touches the saved progress, a copy is kept (parent page: restore) */
+const APPV='2026-12-24';/* app build: before a new build first touches the saved progress, a copy is kept (parent page: restore) */
 try{const raw=localStorage.getItem('lesenV2'),s=JSON.parse(raw||'null');if(s){Object.assign(st,s);if(s.app!==APPV){try{localStorage.setItem('lesenV2_bak',raw);localStorage.setItem('lesenV2_bakd',JSON.stringify({d:new Date().toISOString(),from:s.app||'2026-12-early'}))}catch(e){}}}else st.stars=+localStorage.getItem('lesenStars')||0}catch(e){}
 st.app=APPV;
 let STORE=true;try{localStorage.setItem('lesenT','1');localStorage.removeItem('lesenT')}catch(e){STORE=false}
@@ -707,7 +708,7 @@ anlaut:s=>{const r=s.rounds[s.i]||s.rounds[s.rounds.length-1];return `<div class
  <p class="count" style="text-align:center">${Math.min(s.i+1,s.rounds.length)} von ${s.rounds.length}</p>
  <div class="opts3">${r.opts.map(o=>`<button data-x="an" data-o="${o[0]}" class="${s.done&&o[0]==r.a[0]?'ok':s.wrong.includes(o[0])?'no':''}" aria-label="${o[0]}">${o[1]}</button>`).join('')}</div><div class="msg">${s.msg||''}</div>`},
 trace:s=>s.done?`<div class="done"><div class="letter" style="font-size:120px">${s.items.join(' ')}</div><h2>Geschafft! Schreib ihn jetzt auch auf Papier.</h2></div>`:
- `<p class="count" style="text-align:center">${s.i+1} von ${s.items.length}</p><canvas id="tc" aria-label="Schreibfeld"></canvas><div class="msg" id="tmsg"></div><div class="row"><button class="btn" data-x="clear">🧽 Nochmal</button></div><button class="skip" data-x="skip">Überspringen (für Erwachsene)</button>`,
+ `<p class="count" style="text-align:center">${s.i+1} von ${s.items.length}</p><canvas id="tc" aria-label="Schreibfeld"></canvas><div class="msg" id="tmsg"></div><div class="row"><button class="btn" data-x="clear">🧽 Nochmal</button><button class="btn tfertig" id="tfertig" data-x="tfertig" ${trIs(s)&&TR.ready?'':'disabled aria-disabled="true"'}>✓ Fertig</button></div><button class="skip" data-x="skip">Überspringen (für Erwachsene)</button>`,
 silben:s=>`<div class="sylgrid">${s.list.map((x,i)=>`<button data-x="syl" data-i="${i}" class="${s.heard.includes(i)?'h':''}">${colSyl(x)}</button>`).join('')}</div><p class="count" style="text-align:center;margin-top:14px">${s.heard.length} von ${s.list.length} gelesen</p>`,
 woerter:s=>{if(s.i>=s.list.length)return `<div class="done"><div class="bigstars">👍</div><h2>Alle Wörter gelesen!</h2></div>`;const [w,p,sy]=s.list[s.i];
  return `${s.rev?'<p style="text-align:center;margin:0"><span class="rev">🔁 Wiederholung</span></p>':''}<p class="count" style="text-align:center">Wort ${s.i+1} von ${s.list.length}</p><div class="word" id="bw">${s.shown?bigWord(sy):staticWord(sy).replace(/<span class="s/g,'<span class="s sy')}</div><div class="pic ${s.shown?'':'hidden'}">${p}</div>
@@ -800,8 +801,9 @@ const X=(x,b,d)=>{const R=st.les,s=cur();
  const step=()=>{save();render()};
  if(x=='hear'){s.done=true;mark('seen',s.g);if(R.li<0){st.schoolSeen=st.schoolSeen||[];if(!st.schoolSeen.includes(s.g.toLowerCase()))st.schoolSeen.push(s.g.toLowerCase())}step();say(d.say);return}
  if(x=='an'){const r=s.rounds[s.i];if(s.done||s.i>=s.rounds.length)return;if(d.o==r.a[0]){tally(!s.wrong.length);s.wrong=[];s.i++;s.msg=praise();if(s.i>=s.rounds.length){s.done=true;s.i=s.rounds.length-1}step();say(r.a[0]+'! '+s.msg)}else{if(!s.wrong.includes(d.o))s.wrong.push(d.o);s.msg='';step();sayQ([d.o,'Hör noch mal: '+s.an[0]])}return}
- if(x=='clear'){render();return}
- if(x=='skip'){s.done=true;step();return}
+ if(x=='clear'){trReset();render();return}
+ if(x=='tfertig'){if(s.k!='trace'||s.done||!trIs(s)||!TR.ready)return;trReset();TR.s=null;s.i++;if(s.i>=s.items.length)s.done=true;step();return}
+ if(x=='skip'){if(s.k=='trace')trReset();s.done=true;step();return}
  if(x=='syl'){const i=+d.i;if(!s.heard.includes(i)){s.heard.push(i);const c=st.sylc=st.sylc||{};c[s.list[i]]=(c[s.list[i]]||0)+1}if(s.heard.length==s.list.length)s.done=true;step();say(s.list[i].toLowerCase());return}
  if(x=='swing'){swing(d.s,d.w);return}
  if(x=='wshow'){const w=s.list[s.i][0];s.shown=true;mark('read',w);step();say(w);return}
@@ -837,26 +839,125 @@ const X=(x,b,d)=>{const R=st.les,s=cur();
 };
 
 /* ---------- tracing ---------- */
+// Handwriting check: every constituent letter is rendered on its own and split into its dots and the stroke segments of
+// its centre line (cut at junctions). A letter counts as written only when the overall coverage is high, every segment
+// (every bar, stroke and curve) and every dot is traced, and little ink lies off the letter. Nothing advances automatically: the child taps „✓ Fertig“.
+const TRK={cov:.85,seg:.8,gap:.7,dot:.6,spill:.15,off:.25,along:.6,ratio:4,swF:.145};
+const TR={tok:0,s:null,i:-1,txt:'',strokes:[],ready:false,msg:'',cur:null,pid:null,G:null,ev:null,hl:null,spoken:'',K:TRK};
+const trReset=()=>{TR.tok++;TR.strokes=[];TR.ready=false;TR.msg='';TR.cur=null;TR.pid=null;TR.hl=null;TR.ev=null;TR.spoken=''};
+const trOff=()=>{if(TR.s){trReset();TR.s=null;TR.i=-1;TR.txt=''}TR.G=null;clearTimeout(TR.rz)};
+const obin=(dx,dy)=>Math.round((((Math.atan2(dy,dx)%Math.PI)+Math.PI)%Math.PI)/(Math.PI/8))%8; // stroke orientation, 8 bins over 180°
+const trIs=s=>TR.s===s&&TR.i===s.i&&TR.txt===s.items[s.i];
+const trUI=()=>{const b=$('tfertig');if(b){b.disabled=!TR.ready;b.setAttribute('aria-disabled',String(!TR.ready))}const m=$('tmsg');if(m)m.textContent=TR.msg};
 const setupTrace=async()=>{const c=$('tc');if(!c)return;const s=cur(),txt=s.items[s.i];
+ if(!trIs(s)){trReset();TR.s=s;TR.i=s.i;TR.txt=txt}
+ const tok=++TR.tok;TR.pid=null;TR.cur=null;TR.G=null;TR.hl=null;trUI();
  try{await document.fonts.load('700 100px Andika')}catch(e){}
- if(!c.isConnected)return;const W=c.clientWidth,H=c.clientHeight,dpr=devicePixelRatio||1;c.width=W*dpr;c.height=H*dpr;const x=c.getContext('2d');x.scale(dpr,dpr);
- const setF=ctx=>{let fs=H*.78;ctx.font=`700 ${fs}px Andika,sans-serif`;const m=ctx.measureText(txt).width;if(m>W*.86){fs*=W*.86/m;ctx.font=`700 ${fs}px Andika,sans-serif`}ctx.textAlign='center';ctx.textBaseline='alphabetic';return fs};
- const base=H*.76,th=document.documentElement.dataset.theme,dark=th=='dark'||(th!='light'&&matchMedia('(prefers-color-scheme: dark)').matches);
- x.strokeStyle='rgba(120,120,140,.4)';x.lineWidth=1.5;x.setLineDash([6,6]);const fs0=setF(x);[base,base-fs0*.5,base-fs0*.72].forEach(y=>{x.beginPath();x.moveTo(0,y);x.lineTo(W,y);x.stroke()});x.setLineDash([]);
- x.fillStyle=dark?'rgba(255,255,255,.17)':'rgba(27,31,59,.13)';x.fillText(txt,W/2,base);
- const o=document.createElement('canvas');o.width=W;o.height=H;const ox=o.getContext('2d'),fs=setF(ox);ox.fillText(txt,W/2,base);const dd=ox.getImageData(0,0,W,H).data;
- const g=5,cw=Math.ceil(W/g),chh=Math.ceil(H/g),mask=new Uint8Array(cw*chh),ink=new Uint8Array(cw*chh),near=new Uint8Array(cw*chh);
- for(let j=0;j<chh;j++)for(let i=0;i<cw;i++){const px=Math.min(W-1,i*g+2),py=Math.min(H-1,j*g+2);if(dd[(py*W+px)*4+3]>100)mask[j*cw+i]=1}
- const Rr=Math.ceil(fs*.07/g)+1;for(let j=0;j<chh;j++)for(let i=0;i<cw;i++)if(mask[j*cw+i])for(let b=-Rr;b<=Rr;b++)for(let a=-Rr;a<=Rr;a++){const ii=i+a,jj=j+b;if(ii>=0&&jj>=0&&ii<cw&&jj<chh)near[jj*cw+ii]=1}
- const lw=Math.max(14,fs*.1);let last=null;
- const mk=(px,py)=>{const r=Math.ceil(lw/2/g),i0=px/g|0,j0=py/g|0;for(let b=-r;b<=r;b++)for(let a=-r;a<=r;a++){const ii=i0+a,jj=j0+b;if(ii>=0&&jj>=0&&ii<cw&&jj<chh&&a*a+b*b<=r*r)ink[jj*cw+ii]=1}};
- const pt=e=>{const r=c.getBoundingClientRect();return [e.clientX-r.left,e.clientY-r.top]};
- x.strokeStyle=x.fillStyle='#1f5fd1';x.lineWidth=lw;x.lineCap=x.lineJoin='round';
- c.onpointerdown=e=>{e.preventDefault();c.setPointerCapture(e.pointerId);last=pt(e);mk(...last);x.beginPath();x.arc(last[0],last[1],lw/2,0,7);x.fill()};
- c.onpointermove=e=>{if(!last)return;const p=pt(e);x.beginPath();x.moveTo(...last);x.lineTo(...p);x.stroke();const n=Math.ceil(Math.hypot(p[0]-last[0],p[1]-last[1])/(g/2))||1;for(let k=1;k<=n;k++)mk(last[0]+(p[0]-last[0])*k/n,last[1]+(p[1]-last[1])*k/n);last=p};
- c.onpointerup=c.onpointercancel=()=>{if(!last)return;last=null;let m=0,cv=0,n=0,out=0;for(let k=0;k<mask.length;k++){if(mask[k]){m++;if(ink[k])cv++}if(ink[k]){n++;if(!near[k])out++}}
-  const cov=cv/m,ou=out/n,msg=$("tmsg");if(cov>=.55&&ou<=.35){c.onpointerdown=null;msg.textContent=praise();say(praise());setTimeout(()=>{const here=cur()===s;s.i++;if(s.i>=s.items.length)s.done=true;save();if(here)render()},900)}
-  else if(ou>.35)msg.textContent='Bleib auf dem grauen Buchstaben. Tippe auf „Nochmal“.';else if(cov>.2)msg.textContent='Weiter so – fahr den ganzen Buchstaben nach!'}};
+ if(tok!==TR.tok||!c.isConnected||!trIs(s))return;
+ const W=c.clientWidth,H=c.clientHeight;if(!W||!H)return;const dpr=devicePixelRatio||1;c.width=Math.round(W*dpr);c.height=Math.round(H*dpr);
+ const x=c.getContext('2d');x.setTransform(dpr,0,0,dpr,0,0);const fnt=f=>`700 ${f}px Andika,sans-serif`,ch=[...txt];
+ let fs=H*.78;x.font=fnt(fs);const m0=x.measureText(txt).width;if(m0>W*.86){fs*=W*.86/m0;x.font=fnt(fs)}
+ const base=H*.76,left=W/2-x.measureText(txt).width/2,xs=ch.map((_,k)=>left+x.measureText(ch.slice(0,k).join('')).width);
+ const g=Math.max(2,Math.min(5,Math.round(fs/45))),cw=Math.ceil(W/g),chh=Math.ceil(H/g),N=cw*chh,sw=fs*TRK.swF,lw=Math.max(14,fs*.1);
+ const R=sw/2+Math.max(6,sw*.35),tolOut=Math.max(5,sw*.3)+Math.max(0,(lw-sw)/2);
+ const o=document.createElement('canvas');o.width=W;o.height=H;const ox=o.getContext('2d');ox.font=fnt(fs);ox.textAlign='left';ox.textBaseline='alphabetic';
+ const U=new Uint8Array(N),dotA=2.5*sw*sw,tolS=sw*.6;
+ const L=ch.map((cc,li)=>{ox.clearRect(0,0,W,H);ox.fillText(cc,xs[li],base);const dd=ox.getImageData(0,0,W,H).data,m=new Uint8Array(N);
+  for(let j=0;j<chh;j++)for(let i=0;i<cw;i++){const px=Math.min(W-1,i*g+(g>>1)),py=Math.min(H-1,j*g+(g>>1));if(dd[(py*W+px)*4+3]>100){m[j*cw+i]=1;U[j*cw+i]=1}}
+  // blobs (8-connected): letter body, dots
+  const bl=new Int32Array(N).fill(-1),bs=[];for(let k=0;k<N;k++)if(m[k]&&bl[k]<0){const id=bs.length,q=[k];bl[k]=id;let n=0;
+   while(q.length){const a=q.pop();n++;const ai=a%cw,aj=a/cw|0;for(let b=-1;b<=1;b++)for(let e=-1;e<=1;e++){const ii=ai+e,jj=aj+b;if(ii<0||jj<0||ii>=cw||jj>=chh)continue;const t=jj*cw+ii;if(m[t]&&bl[t]<0){bl[t]=id;q.push(t)}}}bs.push(n)}
+  // dots stay whole; each body is thinned to its centre line (Zhang–Suen), cut at junctions into stroke segments
+  const dots=[],body=new Uint8Array(N);bs.forEach((n,b)=>{if(n*g*g<dotA)dots.push([])});
+  {const di=new Map();let q=0;bs.forEach((n,b)=>{if(n*g*g<dotA)di.set(b,q++)});for(let k=0;k<N;k++)if(m[k]){if(di.has(bl[k]))dots[di.get(bl[k])].push(k);else body[k]=1}}
+  const sk=body.slice(),P=(i,j)=>i<0||j<0||i>=cw||j>=chh?0:sk[j*cw+i],ring=(i,j)=>[P(i,j-1),P(i+1,j-1),P(i+1,j),P(i+1,j+1),P(i,j+1),P(i-1,j+1),P(i-1,j),P(i-1,j-1)],tr=p=>{let A=0;for(let q=0;q<8;q++)if(!p[q]&&p[(q+1)%8])A++;return A};
+  for(let chg=1;chg;){chg=0;for(const ph of [0,1]){const del=[];for(let k=0;k<N;k++){if(!sk[k])continue;const i=k%cw,j=k/cw|0,p=ring(i,j),B=p.reduce((a,v)=>a+v,0);if(B<2||B>6||tr(p)!=1)continue;
+   if(ph?(p[0]*p[2]*p[6]||p[0]*p[4]*p[6]):(p[0]*p[2]*p[4]||p[2]*p[4]*p[6]))continue;del.push(k)}del.forEach(k=>sk[k]=0);if(del.length)chg=1}}
+  // prune short spurs (rounded corners and stroke ends leave little side branches on the centre line)
+  const nb8=k=>{const i=k%cw,j=k/cw|0,r=[];for(let b=-1;b<=1;b++)for(let e=-1;e<=1;e++){if(!e&&!b)continue;const ii=i+e,jj=j+b;if(ii>=0&&jj>=0&&ii<cw&&jj<chh&&sk[jj*cw+ii])r.push(jj*cw+ii)}return r},d1=(a,b)=>Math.abs(a%cw-b%cw)+Math.abs((a/cw|0)-(b/cw|0));
+  for(let rep=0;rep<3;rep++){let any=0;for(let k=0;k<N;k++){if(!sk[k]||tr(ring(k%cw,k/cw|0))!=1)continue;const path=[k],ps=new Set(path);let c=k,hit=0;
+   while(path.length*g<sw*.6){const n=nb8(c).filter(t=>!ps.has(t)).sort((a,b)=>d1(a,c)-d1(b,c));if(!n.length)break;const t=n[0];if(tr(ring(t%cw,t/cw|0))>=3){hit=1;break}path.push(t);ps.add(t);c=t}
+   if(hit){path.forEach(q=>sk[q]=0);any=1}}if(!any)break}
+  const cut=sk.slice();for(let k=0;k<N;k++)if(sk[k]&&tr(ring(k%cw,k/cw|0))>=3){const i=k%cw,j=k/cw|0;for(let b=-1;b<=1;b++)for(let e=-1;e<=1;e++){const ii=i+e,jj=j+b;if(ii>=0&&jj>=0&&ii<cw&&jj<chh)cut[jj*cw+ii]=0}}
+  const seen=new Uint8Array(N),segs=[];for(let k=0;k<N;k++)if(cut[k]&&!seen[k]){const pix=[],q=[k];seen[k]=1;while(q.length){const a=q.pop();pix.push(a);const ai=a%cw,aj=a/cw|0;for(let b=-1;b<=1;b++)for(let e=-1;e<=1;e++){const ii=ai+e,jj=aj+b;if(ii<0||jj<0||ii>=cw||jj>=chh)continue;const t=jj*cw+ii;if(cut[t]&&!seen[t]){seen[t]=1;q.push(t)}}}
+   // order the pixels along the stroke (from an end; loops anywhere) so gaps can be measured
+   const inS=new Set(pix),nb=a=>{const r=[],ai=a%cw,aj=a/cw|0;for(let b=-1;b<=1;b++)for(let e=-1;e<=1;e++){if(!e&&!b)continue;const t=(aj+b)*cw+ai+e;if(ai+e>=0&&ai+e<cw&&inS.has(t))r.push(t)}return r};
+   let st=pix.find(a=>nb(a).length<=1);const loop=st===undefined;if(loop)st=pix[0];const ord=[st],vs=new Set([st]);for(let c=st;;){const n=nb(c).filter(t=>!vs.has(t));if(!n.length)break;n.sort((a,b)=>(Math.abs(a%cw-c%cw)+Math.abs((a/cw|0)-(c/cw|0)))-(Math.abs(b%cw-c%cw)+Math.abs((b/cw|0)-(c/cw|0))));c=n[0];vs.add(c);ord.push(c)}
+   pix.forEach(a=>{if(!vs.has(a))ord.push(a)});
+   // cut at sharp corners too (E, F, L, M, N, V, W, Z, A apex …), so every bar and every straight stroke is its own segment
+   const n=ord.length,w=Math.max(2,Math.round(sw*.8/g)),at=q=>loop?ord[(q%n+n)%n]:ord[Math.max(0,Math.min(n-1,q))],an=[];
+   for(let q=loop?0:w;q<(loop?n:n-w);q++){const p0=at(q-w),p1=at(q),p2=at(q+w),ax=p1%cw-p0%cw,ay=(p1/cw|0)-(p0/cw|0),bx=p2%cw-p1%cw,by=(p2/cw|0)-(p1/cw|0),d=Math.hypot(ax,ay)*Math.hypot(bx,by);if(d)an.push([q,Math.acos(Math.max(-1,Math.min(1,(ax*bx+ay*by)/d)))])}
+   const cuts=[];an.sort((u,v)=>v[1]-u[1]).forEach(([q,v])=>{if(v>1&&cuts.every(c=>Math.min(Math.abs(c-q),loop?n-Math.abs(c-q):1e9)>2*w))cuts.push(q)});cuts.sort((u,v)=>u-v);
+   const pieces=[];if(!cuts.length)pieces.push([ord,loop,0,0]);else if(loop){cuts.forEach((c,q)=>{const e=q+1<cuts.length?cuts[q+1]:cuts[0]+n,pc=[];for(let k=c;k<=e;k++)pc.push(ord[k%n]);pieces.push([pc,false,1,1])})}
+   else{let s0=0;cuts.forEach((c,q)=>{pieces.push([ord.slice(s0,c+1),false,q>0,1]);s0=c});pieces.push([ord.slice(s0),false,1,0])}
+   pieces.forEach(([pc,lp,ca,cb])=>{const len=pc.length*g*1.08;if(len<sw*.9)return;const w2=Math.max(1,Math.round(sw*.4/g)),M=new Uint8Array(pc.length),L2=pc.length;
+    pc.forEach((k,q)=>{const a=pc[lp?((q-w2)%L2+L2)%L2:Math.max(0,q-w2)],b=pc[lp?(q+w2)%L2:Math.min(L2-1,q+w2)],o=obin(b%cw-a%cw,(b/cw|0)-(a/cw|0));M[q]=(1<<o)|(1<<((o+1)%8))|(1<<((o+7)%8))});
+    // right at a corner the finger turns, so any direction counts there
+    // … and so at a free stroke end, where a child's line often curls or stops a little early
+    const wc=Math.round(sw*.45/g),fa=ca||(!lp&&nb8(pc[0]).length<=1),fb=cb||(!lp&&nb8(pc[L2-1]).length<=1);for(let q=0;q<=wc&&q<L2;q++){if(fa)M[q]=255;if(fb)M[L2-1-q]=255}
+    segs.push({pix:Int32Array.from(pc),len,loop:lp,M})})}
+  // centre-line pixels outside any kept segment (junctions, serifs, short pieces): any direction counts there
+  const inSeg=new Set();segs.forEach(sg=>sg.pix.forEach(k=>inSeg.add(k)));const free=[];let skn=0;for(let k=0;k<N;k++)if(sk[k]){skn++;if(!inSeg.has(k))free.push(k)}
+  return {ch:cc,x:xs[li],cells:Int32Array.from(m.reduce((a,v,k)=>(v&&a.push(k),a),[])),dots,segs,free,skl:skn*g*1.08}});
+ // distance (px) of every cell from the letters, for the "ink off the letter" check
+ const dU=new Float32Array(N).fill(1e9);for(let k=0;k<N;k++)if(U[k])dU[k]=0;const d2=g*Math.SQRT2;
+ for(let j=0;j<chh;j++)for(let i=0;i<cw;i++){const k=j*cw+i;let v=dU[k];if(i>0)v=Math.min(v,dU[k-1]+g);if(j>0){v=Math.min(v,dU[k-cw]+g);if(i>0)v=Math.min(v,dU[k-cw-1]+d2);if(i<cw-1)v=Math.min(v,dU[k-cw+1]+d2)}dU[k]=v}
+ for(let j=chh-1;j>=0;j--)for(let i=cw-1;i>=0;i--){const k=j*cw+i;let v=dU[k];if(i<cw-1)v=Math.min(v,dU[k+1]+g);if(j<chh-1){v=Math.min(v,dU[k+cw]+g);if(i<cw-1)v=Math.min(v,dU[k+cw+1]+d2);if(i>0)v=Math.min(v,dU[k+cw-1]+d2)}dU[k]=v}
+ let nU=0;for(let k=0;k<N;k++)nU+=U[k];
+ // orientation of the nearby centre line for every cell on a letter (corners and junctions allow several)
+ const skM=new Uint8Array(N);L.forEach(l=>l.segs.forEach(sg=>sg.pix.forEach((k,q)=>{const r=Math.ceil(tolS/g),i0=k%cw,j0=k/cw|0;for(let b=-r;b<=r;b++)for(let a=-r;a<=r;a++){const ii=i0+a,jj=j0+b;if(ii<0||jj<0||ii>=cw||jj>=chh||(a*a+b*b)*g*g>tolS*tolS)continue;skM[jj*cw+ii]|=sg.M[q]}})));
+ L.forEach(l=>l.free.forEach(k=>{const r=Math.ceil(tolS/g),i0=k%cw,j0=k/cw|0;for(let b=-r;b<=r;b++)for(let a=-r;a<=r;a++){const ii=i0+a,jj=j0+b;if(ii<0||jj<0||ii>=cw||jj>=chh||(a*a+b*b)*g*g>tolS*tolS)continue;skM[jj*cw+ii]=255}}));
+ const G=TR.G={W,H,g,cw,chh,fs,sw,lw,R,tolS,tolOut,base,L,nU,cov:new Uint8Array(N),ink:new Uint8Array(N),pc:new Uint8Array(N),dU,skM};
+ const th=document.documentElement.dataset.theme,dark=th=='dark'||(th!='light'&&matchMedia('(prefers-color-scheme: dark)').matches);
+ const toP=q=>[W/2+q[0]*fs,base+q[1]*fs],toQ=(px,py)=>[(px-W/2)/fs,(py-base)/fs];
+ // cov: letter area reached; ink: painted area; pc: centre-line reach, remembered per stroke orientation, so a stroke
+ // crossing or ending at a bar does not count for that bar. Recomputed from all finished strokes whenever the finger lifts.
+ const disk=(arr,rad,px,py,v)=>{const r=Math.ceil(rad/g)+1,i0=px/g|0,j0=py/g|0;for(let b=-r;b<=r;b++)for(let a=-r;a<=r;a++){const ii=i0+a,jj=j0+b;if(ii<0||jj<0||ii>=cw||jj>=chh)continue;const cx=ii*g+g/2-px,cy=jj*g+g/2-py;if(cx*cx+cy*cy<=rad*rad)arr[jj*cw+ii]|=v}};
+ const stamp=(px,py,o)=>{disk(G.cov,R,px,py,1);disk(G.ink,lw/2,px,py,1);if(o>=0)disk(G.pc,tolS,px,py,1<<o)};
+ const ori=(P,k)=>{let j=k,m=k;while(j>0&&Math.hypot(P[k][0]-P[j][0],P[k][1]-P[j][1])<sw*.25)j--;while(m<P.length-1&&Math.hypot(P[k][0]-P[m][0],P[k][1]-P[m][1])<sw*.25)m++;const dx=P[m][0]-P[j][0],dy=P[m][1]-P[j][1];return dx||dy?obin(dx,dy):-1};
+ const seg=(p,q,o)=>{const n=Math.ceil(Math.hypot(q[0]-p[0],q[1]-p[1])/(g/2))||1;for(let k=1;k<=n;k++)stamp(p[0]+(q[0]-p[0])*k/n,p[1]+(q[1]-p[1])*k/n,o)};
+ const paint=st=>{const P=st.map(toP);x.beginPath();if(P.length==1){x.arc(P[0][0],P[0][1],lw/2,0,7);x.fill();return}x.moveTo(...P[0]);P.slice(1).forEach(p=>x.lineTo(...p));x.stroke()};
+ const rebuild=()=>{G.cov.fill(0);G.ink.fill(0);G.pc.fill(0);TR.strokes.forEach(st=>{const P=st.map(toP);stamp(P[0][0],P[0][1],-1);for(let k=1;k<P.length;k++)seg(P[k-1],P[k],ori(P,k))})};
+ const draw=()=>{x.clearRect(0,0,W,H);x.strokeStyle='rgba(120,120,140,.4)';x.lineWidth=1.5;x.setLineDash([6,6]);[base,base-fs*.5,base-fs*.72].forEach(y=>{x.beginPath();x.moveTo(0,y);x.lineTo(W,y);x.stroke()});x.setLineDash([]);
+  x.font=fnt(fs);x.textAlign='left';x.textBaseline='alphabetic';x.fillStyle=dark?'rgba(255,255,255,.17)':'rgba(27,31,59,.13)';L.forEach(l=>x.fillText(l.ch,l.x,base));
+  if(TR.hl){x.fillStyle=dark?'rgba(255,200,80,.45)':'rgba(255,152,0,.38)';const r=sw*.42;TR.hl.forEach(([li,kind,z])=>{const l=L[li],px=kind=='d'?l.dots[z]:l.segs[z].pix;px.forEach(k=>{x.beginPath();x.arc((k%cw)*g+g/2,(k/cw|0)*g+g/2,kind=='d'?g:r,0,7);x.fill()})})}
+  x.strokeStyle=x.fillStyle='#1f5fd1';x.lineWidth=lw;x.lineCap=x.lineJoin='round';TR.strokes.forEach(paint);if(TR.cur)paint(TR.cur)};
+ // share of the finger's path that runs clearly beside the letter (scribbling across counters and gaps)
+ const offPath=()=>{let all=0,off=0;const tolP=Math.max(5,sw*.35);TR.strokes.forEach(st=>{const P=st.map(toP);for(let q=1;q<P.length;q++){const a=P[q-1],b=P[q],d=Math.hypot(b[0]-a[0],b[1]-a[1]);const n=Math.ceil(d/g)||1;for(let k=1;k<=n;k++){const x0=a[0]+(b[0]-a[0])*k/n,y0=a[1]+(b[1]-a[1])*k/n,i=x0/g|0,j=y0/g|0;all+=d/n;if(i<0||j<0||i>=cw||j>=chh||G.dU[j*cw+i]>tolP)off+=d/n}}});return all?off/all:0};
+ // (and the whole path may be at most 4× the letter's centre line: dense colouring-in is not tracing)
+ // share of the finger's path on the letter that runs along its strokes (tracing) rather than across them (zigzag colouring)
+ const alongPath=()=>{let on=0,ok=0;TR.strokes.forEach(st=>{const P=st.map(toP);for(let q=1;q<P.length;q++){const d=Math.hypot(P[q][0]-P[q-1][0],P[q][1]-P[q-1][1]),i=P[q][0]/g|0,j=P[q][1]/g|0;if(i<0||j<0||i>=cw||j>=chh)continue;const m=G.skM[j*cw+i],o=ori(P,q);if(!m||o<0)continue;on+=d;if(m&(1<<o))ok+=d}});return on>sw*2?ok/on:1};
+ const evalT=()=>{let sp=0,tc=0,tn=0;for(let k=0;k<N;k++)if(G.ink[k]&&G.dU[k]>tolOut)sp++;const spill=sp/Math.max(1,nU),off=offPath(),along=alongPath(),skl=L.reduce((a,l)=>a+l.skl,0)||1,plen=TR.strokes.reduce((a,st)=>{const P=st.map(toP);for(let q=1;q<P.length;q++)a+=Math.hypot(P[q][0]-P[q-1][0],P[q][1]-P[q-1][1]);return a},0),ratio=plen/skl;
+  const per=L.map(l=>{let cv=0;l.cells.forEach(k=>{if(G.cov[k])cv++});tc+=cv;tn+=l.cells.length;
+   // per segment: share of the centre line traced and the longest untraced stretch (a missing bar or stroke end)
+   const sf=l.segs.map(sg=>{let v=0,run=0,gap=0;const n=sg.pix.length,M=sg.loop?2*n:n;for(let q=0;q<M;q++){const k=sg.pix[q%n];if(G.pc[k]&sg.M[q%n]){if(q<n)v++;run=0}else{run+=g*1.08;if(run>gap)gap=run}}return gap>sw*TRK.gap?Math.min(v/n,TRK.seg-.01):v/n}),df=l.dots.map(d=>{let v=0;d.forEach(k=>{if(G.cov[k])v++});return v/d.length});
+   const fs2=sf.map((f,z)=>f<TRK.seg?z:-1).filter(z=>z>=0),fd=df.map((f,z)=>f<TRK.dot?z:-1).filter(z=>z>=0),cov=cv/l.cells.length;
+   return {ch:l.ch,cov,sf,df,fs:fs2,fd,ok:cov>=TRK.cov&&!fs2.length&&!fd.length}});
+  return {spill,off,along,ratio,cov:tc/Math.max(1,tn),per,ready:spill<=TRK.spill&&off<=TRK.off&&along>=TRK.along&&ratio<=TRK.ratio&&per.every(p=>p.ok)}};
+ const judge=()=>{const e=TR.ev=evalT();if(TR.ready)return;let msg='',hl=null;
+  if(e.ready){TR.ready=true;msg='Super! Jetzt ist der Buchstabe fertig.'}
+  else if(e.spill>TRK.spill||e.off>TRK.off||e.along<TRK.along||e.ratio>TRK.ratio)msg='Bleib auf dem grauen Buchstaben. Tippe auf „Nochmal“.';
+  else if(e.cov<.5)msg='Fahr den Buchstaben noch ganz nach.';
+  else{const dots=e.per.reduce((a,p)=>a+p.fd.length,0),grp=e.per.reduce((a,p)=>a+p.fs.length,0);
+   hl=[];e.per.forEach((p,li)=>{p.fs.forEach(z=>hl.push([li,'s',z]));p.fd.forEach(z=>hl.push([li,'d',z]))});
+   if(!grp&&dots)msg=dots>=2?'Es fehlen noch die beiden Punkte.':'Denk an den Punkt.';
+   else if(!grp){msg='Fahr den Buchstaben noch ganz nach.';e.per.forEach((p,li)=>p.sf.forEach((f,z)=>{if(f<.95)hl.push([li,'s',z])}))}
+   else if(grp==1&&!dots)msg='Fast geschafft! Es fehlt noch ein Strich.';
+   else msg='Schau, hier fehlt noch etwas.';if(!hl.length)hl=null}
+  TR.msg=msg;TR.hl=hl;draw();trUI();if(msg&&msg!==TR.spoken&&(TR.ready||e.cov>=.5)){TR.spoken=msg;say(msg)}};
+ const pt=e=>{const r=c.getBoundingClientRect(),sx=c.clientWidth?W/c.clientWidth:1,sy=c.clientHeight?H/c.clientHeight:1;return [(e.clientX-r.left-c.clientLeft)*sx,(e.clientY-r.top-c.clientTop)*sy]};
+ const live=()=>tok===TR.tok&&c.isConnected;
+ const endCancel=()=>{TR.pid=null;if(!TR.cur)return;TR.cur=null;TR.curP=null;rebuild();draw()};
+ c.onpointerdown=e=>{e.preventDefault();if(TR.pid!==null&&(e.isPrimary||!c.hasPointerCapture(TR.pid)))endCancel(); // a new first finger: the earlier one is gone without an 'up'
+  if(!live()||TR.pid!==null||(e.pointerType=='mouse'&&e.button!==0))return;TR.pid=e.pointerId;try{c.setPointerCapture(e.pointerId)}catch(_){}
+  const p=pt(e);TR.cur=[toQ(...p)];TR.curP=[p];x.strokeStyle=x.fillStyle='#1f5fd1';x.lineWidth=lw;x.lineCap=x.lineJoin='round';x.beginPath();x.arc(p[0],p[1],lw/2,0,7);x.fill()};
+ c.onpointermove=e=>{if(!live()||e.pointerId!==TR.pid||!TR.cur)return;const evs=e.getCoalescedEvents?.()||[];(evs.length?evs:[e]).forEach(v=>{const p=pt(v),P=TR.curP,q=P[P.length-1];
+  if(p[0]==q[0]&&p[1]==q[1])return;x.beginPath();x.moveTo(...q);x.lineTo(...p);x.stroke();P.push(p);TR.cur.push(toQ(...p))})};
+ c.onpointerup=e=>{if(!live()||e.pointerId!==TR.pid)return;TR.pid=null;const st=TR.cur;TR.cur=null;TR.curP=null;if(!st)return;TR.strokes.push(st);rebuild();judge()};
+ // an interrupted touch never completes anything: the unfinished stroke is dropped and the letter is not judged
+ c.onpointercancel=c.onlostpointercapture=e=>{if(e.pointerId===TR.pid&&live())endCancel()};
+ rebuild();draw();trUI()};
+addEventListener('resize',()=>{clearTimeout(TR.rz);TR.rz=setTimeout(()=>{const c=$('tc');if(c&&TR.G&&(c.clientWidth!==TR.G.W||c.clientHeight!==TR.G.H))setupTrace()},150)});
 
 /* ---------- views ---------- */
 const views={
@@ -966,7 +1067,7 @@ quiz(){if(!st.q||st.q.t!=st.qt||st.q.sk!==SXK()||(st.q.pool&&st.q.pool!=st.ql))n
 
 const render=()=>{document.body.classList.toggle('help',st.help);$('help').setAttribute('aria-pressed',st.help);$('help').querySelector('i').textContent=st.help?'an':'aus';
  const inL=st.tab=='lektion';$('tabs').hidden=inL;document.querySelector('.parent').hidden=inL;
- stage.innerHTML=views[st.tab]();noteSeen();lvAfterRender();if(inL&&cur()?.k=='trace')setupTrace();if(inL&&cur()?.k=='schleif'&&cur().ph==1)setTimeout(()=>document.querySelector('.blend')?.classList.add('j'),60);$('starCount').textContent=st.stars;document.querySelectorAll('#tabs a').forEach(a=>a.toggleAttribute('aria-current',a.hash=='#'+st.tab))};
+ stage.innerHTML=views[st.tab]();noteSeen();lvAfterRender();if(inL&&cur()?.k=='trace')setupTrace();else trOff();if(inL&&cur()?.k=='schleif'&&cur().ph==1)setTimeout(()=>document.querySelector('.blend')?.classList.add('j'),60);$('starCount').textContent=st.stars;document.querySelectorAll('#tabs a').forEach(a=>a.toggleAttribute('aria-current',a.hash=='#'+st.tab))};
 const route=()=>{let h=location.hash.slice(1)||'start';if(h=='lektion'&&!st.les)h='start';if(T.includes(h)&&h!=st.tab){st.tab=h;render();scrollTo({top:0})}};
 addEventListener('hashchange',route);
 $('help').addEventListener('click',()=>{st.help=!st.help;save();render()});
@@ -1615,7 +1716,7 @@ $('vlocal').addEventListener('change',e=>{st.vloc=e.target.checked;qid++;try{spe
 const swingTest=()=>speak([{t:'ma',k:'syl',p:550},{t:'ma',k:'syl',p:550},{t:'Mama.',k:'word',p:700},{t:'Melone.',k:'word',p:500},{t:'Die Katze sitzt auf dem Sofa.',k:'sent'}]);
 $('kidname').addEventListener('input',e=>{st.name=e.target.value.slice(0,40);save()});
 $('unlock').addEventListener('click',()=>{st.unlock=!st.unlock;$('unlock').textContent=st.unlock?'Lektionen wieder sperren':'Alle Lektionen freischalten';save();render()});
-window.__lesen={st:()=>st,LS,build,newRun,render,cur,setLes:r=>{st.les=r;st.tab='lektion';render()},BANK,GEN,pats,spellOK,patsAt,learned,okW,dfb,migrate,repairLes,nextIdx,locked,covered,snap,gate,srsBad,srsGood,revStep,X2,WB,spl,ASWOK,EX:()=>({S,SENTS,YNP,RH,KL2,SF,SL,YN,MT,NM,VI,OB,VT,miniStory,SX,MYW,MYS,slist,ik,newQ,req,plain,IRR,CS,VS,CONS,VOW})};
+window.__lesen={TR:()=>TR,st:()=>st,LS,build,newRun,render,cur,setLes:r=>{st.les=r;st.tab='lektion';render()},BANK,GEN,pats,spellOK,patsAt,learned,okW,dfb,migrate,repairLes,nextIdx,locked,covered,snap,gate,srsBad,srsGood,revStep,X2,WB,spl,ASWOK,EX:()=>({S,SENTS,YNP,RH,KL2,SF,SL,YN,MT,NM,VI,OB,VT,miniStory,SX,MYW,MYS,slist,ik,newQ,req,plain,IRR,CS,VS,CONS,VOW})};
 window.__lesen.LV={lvU,lvCls,lvPool,lvCur,lvSet,lvB,lvM,lvMo,lvSessionPlan,lvRec,lvAct,lvCtx,lvTTSok,lvAdvice,lvAudio,lvCanHear,lvBlendSrc,lvStopAudio,lvPh,lvCue,lvTip,lvBegSeq,lvBegState,lvBegPlan,lvBegOn,lvPicWords,lvSynPlay,lvSynOK,lvStatus,lvOverview,lvValid,lvStart,LVM,LVSY,LVCORE,LVNAMES,lvMicStop,lvMicStart,lvSK,lvEv,lvAllDone,lvTop,lvMx,lvNewItems,lvNewPlan,lvPickable,lvPlayRec,lvRelease,lvDemo,lvPut,setVO:v=>{LVVO=v},setSim:v=>{LVSIM=v},lvLevelUp,lvStairs,lvWords,lvChoose,lvSchoolStep,lvFehlerPlan,LVROBO,LVSENT,LVL,LVF,LVA,ASW,setDay:d=>{LVDAY=d}};
 window.claude?.hot?.snapshot(()=>st);
 window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
