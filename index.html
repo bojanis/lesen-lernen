@@ -262,6 +262,12 @@ nav[hidden]{display:none}
 #kbsl path{fill:none;stroke-width:13;stroke-linecap:round;stroke-linejoin:round}#kbsl .tr{stroke:var(--line)}#kbsl .pg{stroke:var(--green)}
 #kbsl text{font:700 30px Andika,system-ui,sans-serif;fill:var(--ink)}#kbsl text.lab{font-size:14px;fill:var(--soft)}#kbsl .ball{fill:var(--ink)}
 .kbsn{text-align:center;margin:2px 0}
+.ahpanel{border-top:2px solid #d5cfac;padding-top:.45rem;margin-top:.4rem}
+.ahpanel summary,.ahmini summary{cursor:pointer;min-height:44px;padding:.55rem .1rem;font-weight:bold}
+.ahpanel .kbpage{margin:.5rem 0}.ahpanel .linkb{min-height:44px}.ahnote{background:#e5efeb;color:#193e38;border-radius:16px;padding:14px 18px;font-size:19px;margin:8px 0}
+.ahmini p{font-size:clamp(17px,2.1vw,22px)}.ahword,.ahmini .ahanswer{text-align:center;font-size:clamp(29px,6vw,58px);font-weight:bold;overflow-wrap:anywhere;line-height:1.55}
+.ahanswers .btn{font-size:clamp(35px,6vw,54px);min-width:80px;margin:8px 2px}.ahanswers .aharc,.ahsy{display:inline-block;border-bottom:4px solid #207755;border-radius:0 0 50% 50%}
+.ahsy mark{color:inherit;background:#ffe077;border-radius:6px}.ahmini .btn{min-height:48px}.ahpeek{font-size:24px;font-weight:bold;padding:8px 14px;border:2px dashed var(--line);border-radius:12px}.ahmini .row{margin:12px auto}
 </style>
 </head>
 <body class="help">
@@ -374,7 +380,7 @@ const ALLW=Object.values(WL).flatMap(l=>l.w),SN=Object.values(SL).reduce((n,l)=>
 /* ---------- state ---------- */
 let st={tab:'start',li:12,flash:'Ma',wl:1,wi:0,shown:false,sl:1,si:0,sshown:false,story:0,qt:'bild',ql:1,q:null,stars:0,seen:[],read:[],sread:[],ans:{},help:true,mast:{},prac:[],speech:{rate:'slow',voice:''},path:{cur:0,done:{}},les:null,log:{},flu:[],mins:0,school:[],schoolSync:true,schoolSeen:[],slog:[],name:'',unlock:false,srs:{},pchk:{},schoolPat:[],vloc:false,lvb:null,lvs:null,lvv:'',kb:null};
 const DEF=JSON.parse(JSON.stringify(st));
-const APPV='2026-12-28';/* app build: before a new build first touches the saved progress, a copy is kept (parent page: restore) */
+const APPV='2026-12-29';/* app build: before a new build first touches the saved progress, a copy is kept (parent page: restore) */
 try{const raw=localStorage.getItem('lesenV2'),s=JSON.parse(raw||'null');if(s){Object.assign(st,s);if(s.app!==APPV){try{localStorage.setItem('lesenV2_bak',raw);localStorage.setItem('lesenV2_bakd',JSON.stringify({d:new Date().toISOString(),from:s.app||'2026-12-early'}))}catch(e){}}}else st.stars=+localStorage.getItem('lesenStars')||0}catch(e){}
 st.app=APPV;
 let STORE=true;try{localStorage.setItem('lesenT','1');localStorage.removeItem('lesenT')}catch(e){STORE=false}
@@ -1939,7 +1945,7 @@ const kbBuildToday=()=>{const K=kbB(),S=kbSet(),b=lvB(),D=lvDay(),out=[];
  out.push({k:'kbadapt',x:'mid',done:false});
  const tp=K.today&&K.today.d==D?+K.today.p:0;let bk=null;
  if(tp&&kbPg(tp)){const it=kbFit(kbReadable(tp,S),S,lvBegOn()?1:2);bk={...kbBookStep(tp,S,it),why:'Das war heute in der Schule dran.'}}
- else{const r=kbRec(S);if(r)bk=r}
+ else{const ah=ahChoose();if(ah)out.push(ah);else{const r=kbRec(S);if(r)bk=r}}
  if(bk){out.push({...bk,opt:1});out.push({k:'kbadapt',x:'after',done:false,opt:1})}
  out.push({k:'kbadapt',x:'transfer',done:false,opt:1});
  const sw=K.sight.filter(w=>KBSW.some(s=>s[0]==w));if(sw.length)out.push({k:'kbsw',list:shuffle(sw).slice(0,4),i:0,res:[],done:false,opt:1});
@@ -1965,7 +1971,7 @@ const kbResolve=R=>{let guard=0;while(R.steps[R.si]&&R.steps[R.si].k=='kbadapt'&
    if(success||s.x=='transfer'){if(lvBegOn()){const B=lvBegState(S),ks=new Set([...B.known,...(B.focus?[B.focus]:[])].filter(x=>x.tp=='cv').map(x=>x.k));pool=lvPool(7,S).filter(w=>syls(w).every(y=>ks.has(y.toLowerCase()))).map(x=>({...x,L:7}))}
     else{const L=Math.max(1,lvCur(S));pool=[...lvPool(L,S).map(x=>({...x,L})),...(L<12?lvPool(L+1,S).map(x=>({...x,L:L+1})):[])].filter(x=>{const e=b.it[x.k];return !e||!e.i[1]})}
     pool=pool.filter(x=>!used.has(x.k))}
-   if(pool.length&&(success||s.x=='transfer'&&good>=1&&bad<=good)){const x=lvPick(pool,1,'new')[0];R.chal=1;rep.push(kbX(lvTask('allein',[{...x}],'C'),{L:x.L,kbx:'transfer'}));
+   if(pool.length&&(success||s.x=='transfer'&&(kc.Ci||0)>=1&&bad<=good)){const x=lvPick(pool,1,'new')[0];R.chal=1;rep.push(kbX(lvTask('allein',[{...x}],'C'),{L:x.L,kbx:'transfer'}));
     if(s.x=='transfer'&&!lvBegOn()){const sp=kbSentPool(S);if(sp.length)rep.push({k:'kbsent',list:lvPick(sp.map(t=>lvItem(t,'s')),1).map(x=>x.t),i:0,rr:0,done:false,kbx:'transfer'})}}
    else if(s.x=='mid'){const u=kbAllItems(R).filter(x=>x.tp!='s'),z=lvPick(u.filter((x,i,A)=>A.findIndex(y=>y.k==x.k)==i),2,'hard');if(z.length)rep.push(kbX(lvTask('allein',z.map(x=>({...x})),'C'),{L:z[0].L||1,kbx:'repeat'}))}}
   lvFix(rep.filter(z=>z.k=='lvx').map(z=>z.a),S);R.steps.splice(R.si,1,...rep)}
@@ -1985,7 +1991,7 @@ const kbFitText=(bp,S)=>{const r=kbReadable(bp,S),pg=kbPg(bp),miss=pg.type=='let
  if(!r.length)return 'Hier gibt es noch nichts, was er mit seinen Buchstaben selbst lesen kann. Du liest vor, er hört zu, zeigt und erzählt.';
  return `Nur mit seinen Buchstaben geschrieben: ${r.slice(0,8).map(x=>kbQ(esc(x.t))).join(', ')}${r.length>8?' und mehr':''}. Ob er sie schon allein lesen kann, zeigt die Übung in der App.`};
 const kbAnchor=(g,S)=>{const a=KBANK[g];if(!a)return '';const ok=a[0]&&!ASW.includes(a[0])&&okW(a[0],S);return `Anlautbild im Buch (Seite ${a[2]}): ${a[1]} ${ok?`<b>${esc(a[0])}</b>`:'<span class="hint">(du sagst das Wort, er hört den ersten Laut)</span>'}`};
-SV.kbinfo=s=>{const S=kbSet();if(s.plan){const st_=st.les,steps=st_.steps,bk=steps.find(z=>z.k=='kbbook'),n=steps.filter(z=>z.k=='lvx').length;return `<div class="kbcard"><h2 style="margin-top:0">Heute üben</h2><ol class="kbhow"><li>Aufwärmen mit etwas, das er schon kann</li><li>Laute verbinden – ${lvBegOn()?`gerade: <b>${esc((lvBegState(S).focus||{}).t||'')}</b>`:'ein kleiner Schritt'} (${n} kurze Aufgaben)</li>${bk?`<li>Karibu-Buch: Seite ${bk.bp} (PDF ${bk.bp-1}) – freiwillig</li>`:''}<li>Etwas Neues allein lesen</li><li>Zum Schluss etwas Leichtes</li></ol><p class="hint">ca. 10–15 Minuten. Mit „😴 Für heute genug“ könnt ihr jederzeit aufhören. Langsam, aber richtig zählt als richtig.</p></div>`}
+SV.kbinfo=s=>{const S=kbSet();if(s.plan){const st_=st.les,steps=st_.steps,bk=steps.find(z=>z.k=='kbbook'),n=steps.filter(z=>z.k=='lvx').length;return `<div class="kbcard"><h2 style="margin-top:0">Heute üben</h2><ol class="kbhow"><li>Aufwärmen mit etwas, das er schon kann</li><li>Laute verbinden – ${lvBegOn()?`gerade: <b>${esc((lvBegState(S).focus||{}).t||'')}</b>`:'ein kleiner Schritt'} (${n} kurze Aufgaben)</li>${bk?`<li>Karibu-Buch: Seite ${bk.bp} (PDF ${bk.bp-1}) – freiwillig</li>`:''}${steps.some(s=>s.k==='ahmini')?'<li>Arbeitsheft A · eine kurze Übung</li>':''}<li>Noch einmal selbst versuchen</li><li>Zum Schluss etwas Leichtes</li></ol><p class="hint">ca. 10–15 Minuten. Mit „😴 Für heute genug“ könnt ihr jederzeit aufhören. Langsam, aber richtig zählt als richtig.</p></div>`}
  if(s.probe)return `<div class="kbcard"><h2 style="margin-top:0">📋 Wochen-Check</h2><p>Er liest ein paar Silben oder Wörter <b>allein</b> – bekannte und neue. Du hilfst nicht und zeigst nichts. Es gibt keine Zeit und keine Punkte; langsam ist in Ordnung.</p><p class="hint">Du tippst nach jedem Wort, wie es war. Das Ergebnis siehst du in der Eltern-Übersicht.</p></div>`;
  const pg=kbPg(s.bp);if(!pg)return '';const miss=pg.type=='letter'?pg.focus.filter(g=>!S.has(g)):[];const g=pg.focus.length==1&&!miss.length?pg.focus[0]:null;
  return `<div class="kbcard"><p class="kbref">${kbRef(pg.bp)}</p><h2 style="margin:4px 0">${miss.length?'Buchstabenseite (Buchstabe noch nicht angetippt)':esc(pg.title)}</h2>${miss.length?'':`<p><b>Darum geht es:</b> ${esc(pg.sum)}</p>`}<p><b>Für ihn heute:</b> ${kbFitText(pg.bp,S)}</p>${g&&pg.gest?`<p>✋ Lautgebärde: oben rechts auf der Seite.</p>`:''}${g?`<p>${kbAnchor(g,S)}</p>`:''}${miss.length?'':`<p class="hint">💡 ${esc(pg.tip)}</p>`}</div>`};
@@ -2008,7 +2014,141 @@ SV.kbprobe=s=>{if(s.i>=s.items.length)return doneV('📋','Danke! Der Wochen-Che
  <div class="lvadult"><p><b>👪 Wie hat er es gelesen?</b> <small class="hint">nicht helfen, nicht zeigen</small></p><div class="row" style="margin:6px 0 0"><button class="btn ok" data-kb="pr" data-v="i">✓ Allein richtig</button><button class="btn ok" data-kb="pr" data-v="s">🐢 Allein, langsam richtig</button><button class="btn" data-kb="pr" data-v="h">🤝 Nur mit Hilfe</button><button class="btn" data-kb="pr" data-v="a">✗ Noch nicht</button></div></div>`};
 INS.kbinfo=s=>s.plan?'Heute üben wir zusammen.':s.probe?'Lies allein. Langsam ist gut.':'Das machen wir heute im Buch.';INS.kbask=()=>'Eine Frage für Erwachsene.';INS.kbbook=()=>'Jetzt schauen wir ins Buch.';INS.kbadapt=()=>'Weiter.';INS.kbsent=()=>'Lies den Satz.';INS.kbsw=()=>'Welches Wort ist das?';INS.kbcopy=s=>['Lies das Wort in Silben.','Verdecke das Wort.','Sprich genau mit und schreibe.','Kontrolliere.'][s.ph]||'Abschreiben.';INS.kbpilot=()=>'Wie viele Piloten hat das Wort?';INS.kbprobe=()=>'Lies allein.';
 /* ---------- actions ---------- */
-const kbAct=(act,d,btn)=>{const K=kbB(),R=st.les,s=cur(),D=lvDay();
+/* Arbeitsheft A. Only activity descriptions and new examples, no scan or past results. */
+const AHP={"2":[3,"start",1,"Zeigt auf ein bekanntes Zeichen oben. Wo ist dir das schon begegnet?","",0],"3":[4,"reim",1,"Benenne oben ein Bildpaar. Lass ihn prüfen, ob sich die Enden reimen.","",0],"4":[5,"reim",1,"Geht im Bilderweg zwei Stationen weiter. Sprecht die Wörter und vergleicht den Klang am Ende.","",0],"5":[6,"bogen",1,"Nehmt oben zwei Bilder. Sprecht die Wörter und schwingt für jede Silbe einmal mit dem Arm.","",8],"6":[7,"bogen",1,"Wähle je ein Bild aus beiden Kreisen. Welche Wörter passen zu einem, welche zu zwei Bögen?","",8],"7":[8,"bogen",2,"Decke unten die alten Bögen ab. Er zeichnet für ein Bild neue Bögen in die Luft.","",9],"8":[9,"mund",1,"Formt einen Mund wie auf einem Foto rechts. Findet das passende Bild links.","",6],"9":[10,"anlaut",1,"Benenne zwei Bilder oben. Prüft nur den ersten Laut und findet ein Paar.","",0],"10":[11,"mund",1,"Zeigt auf ein Mundfoto und sprecht den Laut. In welchem Bildwort hört ihr ihn?","",0],"11":[12,"anlaut",1,"Nehmt eine Bildreihe. Sprecht die Wörter und sucht den anderen Anfang.","",0],"12":[13,"anlaut",2,"Benenne unten ein Bild. Er sagt den ersten Laut und schreibt ein bekanntes Zeichen auf Papier.","",0],"13":[14,"schreiben",2,"Wählt ein bekanntes Bild. Sprecht das Wort, zeichnet Bögen und schreibt es auf ein neues Blatt.","",10],"14":[15,"laut",1,"Suche im Kreis ein Bild mit dem langen O. Formt dabei einen runden Mund.","o",6],"15":[16,"bogen",3,"Wählt ein Bild unten. Zählt die Silben, bevor ihr auf die alten Bögen schaut.","o",6],"16":[17,"laut",1,"Benennt zwei Bilder im Kreis. Bei welchem hörst du ein kurzes O?","o",6],"17":[18,"form",1,"Vergleiche ein kleines o mit der Vorlage oben. Schreibe eins locker in die Zeile.","o",6],"18":[19,"laut",1,"Vergleicht das lange I mit der Mundform oben. Sucht ein passendes Bild.","i",6],"19":[20,"form",1,"Schreibt ein großes I in die Luft und dann auf eine Linie.","i",6],"20":[21,"laut",1,"Sprich zwei Bildwörter aus dem Kreis. Wo hörst du das kurze I?","i",6],"21":[22,"form",1,"Schreibt ein kleines i. Prüft zuletzt die Höhe und den Punkt.","i",6],"22":[23,"laut",1,"Formt den Mund für ein langes U. Sucht ein passendes Bild im Kreis.","u",6],"23":[24,"form",1,"Fahrt oben die Rundung des großen U nach. Schreibt eins auf Papier.","u",6],"24":[25,"laut",1,"Sprich zwei Wörter aus dem Kreis. Wo hörst du das kurze U?","u",6],"25":[26,"form",1,"Vergleicht das kleine u mit der Vorlage. Prüft die Rundung und den letzten Strich.","u",6],"26":[27,"laut",1,"Sucht oben ein Bild mit langem A. Beobachtet, wie weit sich der Mund öffnet.","a",6],"27":[28,"form",1,"Schreibt ein großes A. Prüft beide schrägen Linien und den Querstrich.","a",6],"28":[29,"laut",1,"Sprecht ein Wort aus dem Kreis mit kurzem A. Vergleicht es mit einem langen A.","a",6],"29":[30,"pilot",2,"Nehmt rechts das untere Bild. Sprecht jede Silbe und legt je einen Stein für ihren Piloten.","a",6],"30":[31,"laut",1,"Sprich ein Bildwort mit langem E vor. Zeigt auf das passende Bild.","e",6],"31":[32,"form",1,"Schreibt ein großes E. Prüft oben, in der Mitte und unten die Querstriche.","e",6],"32":[33,"laut",1,"Benennt zwei Bilder aus dem Kreis. Hört auf das kurze, offene E.","e",6],"33":[34,"bogen",2,"Wählt ein Bild in der Mitte. Schwingt das Wort und vergleicht mit den Bögen.","e",6],"34":[35,"laut",1,"Nehmt das Anlautbild oben. Summt den Anfang mit geschlossenen Lippen.","m",12],"35":[36,"ort",3,"Benenne ein Bild unten. Er tippt auf den Bogen, in dem das M zu hören ist.","m",12],"36":[37,"anfang",1,"Verdeckt die Linien. Er liest eine Silbe, dann sucht er das Bild mit diesem Anfang.","m",12],"37":[38,"schreiben",3,"Wählt aus dem Bild unten ein bekanntes Wort. Sprecht, schreibt und lest es noch einmal.","m",12],"38":[39,"gleiten",1,"Oben auf der Rutsche das M halten und ohne Pause zum gewählten Piloten gleiten.","m",18],"39":[40,"satz",2,"Zeige das Wort am Zeilenanfang und lies es vor. Er ergänzt mündlich etwas zum Frühstück.","m",13],"40":[41,"laut",1,"Sprecht das Bildwort oben. Spürt beim L die Zungenspitze hinter den oberen Zähnen.","l",14],"41":[42,"ort",1,"Nehmt oben ein Bild. Er zeigt für jede Silbe mit L auf einen Bogen.","l",14],"42":[43,"gleiten",1,"Verdeckt die Verbindungslinien. Verbindet links L und o, dann lest dieselbe Silbe ohne Linie.","l",14],"43":[44,"bogen",1,"Wählt oben ein kurzes Wort. Lest es erst mit Bögen, dann noch einmal flüssig.","l",14],"44":[45,"pilot",2,"Unten sucht er in jeder bekannten Silbe einen Piloten und fährt den Bogen nach.","l",14],"45":[46,"gleiten",2,"Wählt am Ufo eine Silbe. Tauscht nur den Piloten und lest noch einmal.","l",19],"46":[47,"laut",1,"Benennt das Bild oben. Achtet auf das summende S am Anfang des Wortes.","s",16],"47":[48,"ort",3,"Sprecht ein Bildwort unten. Tippt auf den Bogen mit dem gesuchten Laut.","s",16],"48":[49,"folge",2,"Verdeckt unten die Kreuze. Sprich ein Zielwort und prüft die Silbenfolge von links nach rechts.","s",16],"49":[50,"form",1,"Suche in einer Reihe ein großes und ein kleines S. Fahre beide mit dem Finger nach.","s",16],"50":[53,"pilot",1,"Wählt oben eine Silbe. Zeige den Piloten, lies die Silbe und decke die Farbe ab.","s",16],"51":[54,"pilot",2,"Decke unten ein gelbes Feld ab. Sprich das Wort vor. Welcher Pilot fehlt?","s",20],"52":[55,"anlaut",2,"Nehmt ein Bildpaar in der Mitte. Er sagt die Wörter und vergleicht den ersten Laut.","",8],"53":[56,"anfang",4,"Verdecke oben die Linien. Er liest eine Silbe ohne Bild und prüft dann den passenden Anfang.","",19],"54":[57,"laut",1,"Benenne das Bild oben. Spürt beim W, wie die Stimme summt.","w",22],"55":[58,"ort",3,"Nehmt unten die Wanne mit Füßen. Sprich das ganze Wort. Welcher Bogen trägt das W?","w",22],"56":[59,"folge",1,"Wählt oben eine Reihe mit Mundbildern. Sprecht die Laute in Reihenfolge und dann das Wort.","w",22],"57":[60,"bogen",1,"Nehmt oben ein längeres Bildwort. Sprecht langsam und schwingt für jede Silbe einmal.","w",8],"58":[61,"pilot",2,"Wählt unten zwei Silben mit demselben Anfang. Er zeigt, welcher Pilot sich ändert.","w",22],"59":[62,"gleiten",1,"Schaut oben auf zwei Mundbilder. Beginnt mit dem Piloten und geht ohne Pause zum letzten Laut.","w",23],"60":[63,"laut",1,"Nehmt das Bild oben. Sprich das Wort natürlich und lass ihn den Anfang nachsprechen.","r",24],"61":[64,"form",2,"Vergleicht ein geschriebenes Wort mit der Vorlage, Buchstabe für Buchstabe bis zum Ende.","r",24],"62":[65,"anfang",2,"Oben rechts in Aufgabe 2 die Linien zudecken. Sage „Regenwurm“. Welche Silbe hörst du zuerst?","r",24],"63":[66,"ort",1,"Benenne ein Bild oben. Er schwingt das Wort und zeigt auf jeden Bogen mit R.","r",24],"64":[67,"folge",2,"Deckt unten die Bilder ab. Lest ein Wort bis zum Ende und prüft dann das Bild.","r",24],"65":[68,"satz",2,"Lies eine Frage unter dem Bild vor. Er zeigt auf die Person oder den Ort im Bild.","r",25],"66":[69,"laut",1,"Beim ersten Bild oben die Luft zwischen Zähnen und Unterlippe spüren. Hört auf den Anfang.","f",26],"67":[70,"folge",3,"Verdeckt die Linien. Verbindet zuerst nur zwei Silben. Sprecht das ganze Wort noch einmal.","f",26],"68":[71,"ort",3,"Nehmt unten ein Bild. Schwingt das Wort und zeigt die Silbe mit F.","f",26],"69":[72,"laut",1,"Nehmt zwei Bilder oben. Vergleicht F und W mit der Hand am Hals. Bei welchem summt es?","f",26],"70":[73,"bogen",2,"Lest unten eine bekannte Silbe und dann ein Wort mit diesem Anfang.","f",26],"71":[74,"satz",1,"Lies eine Frage vor. Er sucht im Bild auf der vorigen Seite einen Hinweis für seine Antwort.","f",27],"72":[75,"laut",1,"Benenne das Bild oben. Spürt beim N die Zungenspitze und den Luftstrom durch die Nase.","n",28],"73":[76,"ort",2,"Nehmt zuerst die Note, dann die Melone. Sprich beide Wörter. Wo hört er das N?","n",28],"74":[77,"pilot",2,"Deckt die Einträge in der Mitte ab. Sprecht ein Bildwort in Silben und legt für jede einen Piloten.","n",28],"75":[78,"folge",1,"Verdeckt die Linien unter dem Rätsel. Baut ein Wort aus Silben und lest es in einem Zug.","n",28],"76":[79,"satz",2,"Lies unten einen Satz vor. Er erklärt, welches Bild passt und woran er das erkennt.","n",29],"77":[80,"pilot",1,"Decke in der rechten Spalte ein gelbes Feld ab. Sprecht die Endsilbe und findet den Piloten.","n",31],"78":[81,"laut",1,"Nehmt das Bild oben. Sprecht den Anfang kurz und geht gleich zum Vokal über.","t",32],"79":[82,"schreiben",2,"Decke das Vorbild in der Mitte ab. Schreibt ein bekanntes Wort und vergleicht besonders das Ende.","t",32],"80":[83,"ort",1,"Vergleicht oben die Tube mit der Tomate. Tippt auf jede Silbe, in der ein T zu hören ist.","t",32],"81":[84,"schreiben",1,"Wähle oben ein Bild. Decke die Wörter ab, schreibt das Wort und prüft den letzten Buchstaben.","t",32],"82":[85,"satz",2,"Folgt oben nur einem Kabel. Sagt, welche beiden Kinder miteinander sprechen.","t",32],"83":[86,"satz",2,"Lies unten einen kurzen Satz vor. Er erzählt, was am Telefon passiert.","t",33],"84":[87,"laut",1,"Oben stehen zwei Buchstaben für einen Gleitlaut. Sprecht Au als eine Einheit.","au",34],"85":[88,"ort",3,"Sprecht ein Bildwort unten. Er zeigt die Silbe mit Au und zählt Au als einen Piloten.","au",34],"86":[89,"form",1,"Sucht oben ein Au im Gitter. Fahrt mit dem Finger unter beiden Buchstaben gemeinsam entlang.","au",34],"87":[90,"pilot",1,"Sucht in der ersten Zeile ein Au. Zieht einen gemeinsamen Bogen unter die Silbe.","au",34],"88":[91,"gleiten",1,"Wählt oben ein kurzes Wort mit Au. Lest es ohne Pause innerhalb des Lautes.","au",34],"89":[92,"satz",1,"Lies oben einen Satz vor. Er zeigt im Bild, was dazu passt.","au",35],"90":[93,"laut",1,"Zeigt oben auf Ei. Sprecht den Gleitlaut als Einheit und sucht ein passendes Bild.","ei",36],"91":[94,"ort",3,"Benennt unten ein Bild. Er zeigt auf die Silbe mit Ei.","ei",36],"92":[95,"anfang",1,"Decke die Bilder oben ab. Lies eine Silbe mit Ei und finde anschließend ein passendes Bild.","ei",36],"93":[96,"form",1,"Findet in einer Reihe Ei und ei. Fahrt jeweils unter beiden Buchstaben entlang.","ei",36],"94":[97,"satz",1,"Lies das Rätsel oben vor. Lass ihn eine Antwort geben und im Bild überprüfen.","ei",36],"95":[98,"schreiben",1,"Nehmt das erste Bild. Sprecht das Wort in Silben und vergleicht es mit dem Muster.","",39]};
+const ahPdf=p=>p===51||p===52?p-1:p>=3&&p<=50?p-1:p>=53&&p<=98?p-3:0;
+const ahState=()=>{const K=kbB();if(!K.ah||typeof K.ah!=='object')K.ah={};const a=K.ah;
+ if(!Array.isArray(a.log))a.log=[];return a};
+const ahActive=()=>kbOn()&&!!kbB().ah?.on;
+const ahLabels={start:'Erste Zeichen',reim:'Reime',bogen:'Silben schwingen',mund:'Mundbilder',anlaut:'Anlaute',schreiben:'Schreiben und prüfen',laut:'Laute hören',form:'Buchstaben formen',pilot:'Piloten einsetzen',ort:'Laut in der Silbe',anfang:'Erste Silbe',satz:'Sinn verstehen',gleiten:'Laute verbinden',folge:'Silben verbinden'};
+const ahRef=p=>'Arbeitsheft A · S. '+p+' · PDF '+AHP[p][0]+' · Aufgabe '+AHP[p][2];
+const ahPage=()=>{const a=ahState();return a.date===lvDay()&&Number.isInteger(a.page)&&AHP[a.page]?a.page:0};
+const ahReady=p=>!!AHP[p]&&(!AHP[p][4]||SCH().has(AHP[p][4]));
+const ahGuide=p=>{const [pdf,k,i,t,g,f]=AHP[p];return `<div class="ahnote"><b>${ahRef(p)}</b><p>${ahReady(p)?esc(t):'Diese Seite führt über die ausgewählten Buchstaben hinaus. Schaut nur die Bilder an. Du liest vor, dein Kind erzählt.'}</p><small>Alte Lösungen abdecken. Du liest die Anleitung vor. Zum Selbstlesen nur bekannte Buchstaben wählen.${f&&ahReady(p)?' Dazu passt die Fibel, S. '+f+' (PDF '+(f-1)+').':''}</small></div>`};
+const ahHome=()=>{const a=ahState(),p=ahPage(),f=kbB().today?.d===lvDay(),run=st.les?.kb&&!st.les.fin&&st.les.d===lvDay();
+ return `<details class="ahpanel" ${a.open&&(!a.lastOpen||a.lastOpen===lvDay())?'open':''}><summary>✏️ Arbeitsheft A · ${a.on?'an':'aus'}${p?' · S. '+p:''}</summary>
+ <p class="hint">Eine kurze Übung in „Heute üben“. Die Fibel bleibt separat. Das Heft kann geschlossen bleiben.</p>
+ <div class="kbpage"><button class="btn ${a.on?'ok':''}" data-kb="ahOn">${a.on?'✓ Heftübung an · ausschalten':'Heftübung einschalten'}</button></div>
+ ${a.on?`<div class="kbpage"><label for="ahNum">${a.byScan?'PDF-Seite':'Heftseite'} (optional)</label><input id="ahNum" type="number" step="1" inputmode="numeric" min="${a.byScan?3:2}" max="${a.byScan?98:95}" value="${p?(a.byScan?AHP[p][0]:p):''}"><button class="btn" data-kb="ahSet">Anzeigen</button>
+ <button class="linkb" data-kb="ahPdf">${a.byScan?'Heftnummer':'PDF-Nummer'}</button>${p?'<button class="linkb" data-kb="ahClear">löschen</button>':''}</div>
+ <span id="ahErr" role="status"></span>${p?ahGuide(p):''}
+ <p class="hint">${run?'Änderungen gelten ab der nächsten Runde.':f?'Heute ist die Fibel ausgewählt. Der Heft-Tipp bleibt hier.':'Heute üben wählt eine passende Aufgabe aus. Die Seite oben ist ein Tipp für Erwachsene.'}</p>`:''}</details>`};
+const ahKinds=['anfang','ort','pilot','schreiben'];
+/* syllables, target segment (zero based), optional focus sound, workbook link */
+const ahBank={
+ anfang:[['Re-gen',0,'',62],['Ri-ta',0,'',62],['Ro-se',0,'',62],['Re-gen-bo-gen',0,'',62],['Ra-be',0,'',62],['Ru-der',0,'',62],['Ma-ma',0,'',36],['Mi-mi',0,'',36],['Mo-na',0,'',36],['Me-lo-ne',0,'',36],['La-ma',0,'',53],['Li-mo',0,'',53],['Lo-la',0,'',53],['Na-se',0,'',73],['No-te',0,'',73],['Ne-ro',0,'',73],['Ni-na',0,'',73],['Ei-mer',0,'',92],['Au-to',0,'',84]],
+ ort:[['No-te',0,'n',73],['Me-lo-ne',2,'n',73],['To-ma-te',1,'m',35],['Li-mo',1,'m',35],['Mo-na',0,'m',35],['La-ma',1,'m',35],['O-ma',1,'m',35],['Ri-ta',1,'t',80],['To-ni',0,'t',80],['Li-na',1,'n',73],['La-wi-ne',1,'w',55],['Wol-ke',0,'w',55],['Wa-le',0,'w',55],['Lö-we',1,'w',55],['Ro-se',0,'r',63],['Ma-ri-o',1,'r',63],['Ei-mer',0,'ei',91],['Au-to',0,'au',85],['So-fa',1,'f',68],['Sa-la-mi',1,'l',41],['Li-na',0,'l',41]],
+ pilot:[['Me-lo-ne',1,'',74],['Li-mo',1,'',51],['La-ma',0,'',44],['Mo-na',1,'',45],['To-ma-te',1,'',74],['Li-na',0,'',74],['Me-lo-ne',0,'',74],['Ni-na',1,'',74],['A-na-nas',1,'',74],['La-wi-ne',1,'',74],['Au-to',0,'',85],['Ei-mer',0,'',91]],
+ schreiben:[['Me-lo-ne',0,'',75],['Li-mo',0,'',45],['O-ma',0,'',53],['La-ma',0,'',53],['To-ma-te',0,'',81],['A-na-nas',0,'',75],['Ni-na',0,'',74],['Mo-na',0,'',75],['Li-na',0,'',75],['Au-to',0,'',85],['Ei-mer',0,'',91]]
+};
+const ahPool=k=>{const S=SCH(),ok=w=>kbItOK(w,S),out=[];
+ for(const [sy,i,g,p] of ahBank[k]){
+  const word=plain(sy),units=sy.split('-'),n=units.length;
+  if(!ahReady(p)||!S.size||ASW.includes(word))continue;
+  if((word==='Auto'&&!S.has('au'))||(word==='Eimer'&&!S.has('ei')))continue;
+  let opts=[],correct='',gap='';
+  if(k==='anfang'){
+   const first=units[0],parts=lvU(first);
+   if(!ok(first))continue;
+   if(parts.length===1&&['Au','Ei'].includes(first)){
+    const other=first==='Au'?'A':'E';if(!ok(other))continue;
+    out.push({kind:k,id:k+'/'+word+'/'+i,word,sy,g,p,correct:first,opts:[first,other],gap});continue;
+   }
+   if(parts.length!==2||!LVV(parts[1]))continue;
+   correct=first;const vowels=['e','i','o','a','u'].filter(v=>v!==parts[1]&&S.has(v));
+   const other=vowels.map(v=>parts[0]+v).find(ok);if(!other)continue;
+   opts=[first,other];
+  }else if(k==='ort'){
+   if(!S.has(g))continue;
+   opts=units.map((_,j)=>String(j+1));correct=opts[i];
+  }else{
+   if(!ok(word)||!spellOK(word,S,new Set(st.schoolPat||[])))continue;
+   if(k==='pilot'){
+    const u=lvU(units[i]),j=u.findIndex(LVV);if(j<0)continue;
+    correct=u[j];const other=['a','i','o','e','u'].filter(v=>S.has(v)&&v!==correct.toLowerCase())[0];
+    if(!other)continue;opts=[correct,correct===correct.toLowerCase()?other:other.toUpperCase()];
+    const a=units.slice();u[j]='□';a[i]=u.join('');gap=a.join(' · ');
+   }
+  }
+  out.push({kind:k,id:k+'/'+word+'/'+i,word,sy,g,p,correct,opts,gap});
+ }
+ return out};
+const ahLast=(log,k)=>[...log].reverse().find(e=>e.k===k);
+const ahChoose=()=>{
+ if(!ahActive())return null;
+ const a=ahState(),log=a.log,D=lvDay();if(log.some(x=>x.d===D))return null;
+ const p=ahPage(),proposed=p&&ahReady(p)?AHP[p][1]:'';
+ const recent=log.filter(e=>kbDays(e.d,D)>=0&&kbDays(e.d,D)<=10);
+ const pending=ahKinds.filter(k=>['help','retry'].includes(ahLast(recent,k)?.r));
+ const order=[...new Set([proposed,...pending,...ahKinds.filter(k=>!ahLast(recent,k)),...ahKinds])].filter(k=>ahKinds.includes(k));
+ const tried=k=>recent.some(e=>e.k===k&&e.r==='solo');
+ const options=order.filter(k=>k===proposed||(k!=='schreiben'||tried('pilot'))&&(k!=='pilot'||tried('anfang')||tried('ort'))).map(k=>[k,ahPool(k)]).filter(x=>x[1].length);
+ if(!options.length)return null;
+ const changed=options.find(([k])=>k!==log.at(-1)?.k);
+ const [k,pool]=options[0][0]!==proposed&&log.length>=2&&log.at(-1).k===log.at(-2).k&&changed?changed:options[0];
+ const last=ahLast(log,k),rank=o=>(o.id===last?.id?60:0)+(o.p===p?-12:0)+(k==='ort'&&!p&&!last?o.sy.split('-').length:0)+(o.g&&last?.g===o.g&&last?.r!=='solo'?-4:0)+recent.filter(e=>e.id===o.id).length*3;
+ pool.sort((x,y)=>rank(x)-rank(y));
+ const x=pool[0];return {k:'ahmini',...x,opts:x.kind==='ort'?x.opts.slice():shuffle(x.opts),ph:0,done:false,opt:1,review:!!(last&&['help','retry'].includes(last.r))};
+};
+const ahHelp={anfang:'Sprecht das Wort langsam und schwingt mit. Hört nach dem ersten Bogen auf. Welcher Pilot ist zu hören?',ort:'Sagt jede Silbe für sich. Berührt dabei nacheinander die Bögen. Wo hörst du den Laut?',pilot:'Schwingt das Wort. Jede Silbe braucht einen Piloten. Sprecht nur die Silbe mit der Lücke.',schreiben:'Schwingt das Wort gemeinsam. Zeichnet unter jede Silbe einen Bogen. Prüft die Piloten und den letzten Buchstaben.'};
+const ahInstruction=s=>({anfang:'Welche Silbe hörst du am Anfang?',ort:'In welcher Silbe hörst du den Laut?',pilot:'Welcher Pilot fehlt?',schreiben:'Sprich das Wort in Silben und schreibe es auf Papier.'}[s.kind]);
+const ahBtn=(a,t,v='',cl='')=>`<button class="btn ${cl}" data-kb="ah${a}" data-v="${esc(String(v))}">${esc(t)}</button>`;
+INS.ahmini=s=>s.done?'Das war die Heftübung.':s.ph===0?'Jetzt bist du mit einem Erwachsenen dran.':s.ph===1?ahInstruction(s):'Prüft gemeinsam.';
+SV.ahmini=s=>{
+ const head=`<div class="kbcard ahmini"><p class="kbref">✏️ Arbeitsheft A · ${ahLabels[s.kind]}${s.review?' · noch einmal':''}</p>`;
+ if(s.done)return head+`<h2>${s.res==='skip'?'Weiter geht’s!':'Gut geübt!'}</h2><p>${s.res==='solo'?'Das hat heute allein geklappt.':s.res==='skip'?'Heute lassen wir diese Übung aus.':'Ihr könnt es an einem anderen Tag mit einem neuen Wort probieren.'}</p></div>`;
+ const footer='<div class="row">'+ahBtn('Skip','Heute auslassen')+'</div></div>';
+ if(!s.ph)return head+`<p><b>Für Erwachsene</b> · Schau dir das Wort an, wenn dein Kind gerade nicht hinschaut.</p><p>Sag das Wort einmal ganz natürlich. Dein Kind hört nur zu. Wenn es das Wort nicht kennt, erkläre es kurz oder lass die Aufgabe aus.</p><div class="row">${s.peek?`<span class="ahpeek">${esc(s.word)}</span>`:''}${ahBtn('Peek',s.peek?'Wort verbergen':'👁 Wort zeigen (nur für dich)')}</div>
+ ${s.g?'<p>Frage danach, in welcher Silbe der Laut für <b>'+esc(s.g)+'</b> steckt. Sprich nur den Laut, nicht den Buchstabennamen.</p>':''}
+ <div class="row">${ahBtn('Show','Jetzt ist dein Kind dran','','go')}</div>`+footer;
+ if(s.ph===1)return head+`
+ ${s.kind==='ort'?'<div class="ahword">'+esc(s.g)+'</div>':''}${s.gap?'<div class="ahword">'+esc(s.gap)+'</div>':''}
+ ${s.kind==='schreiben'?'<p>Zeichne für jede Silbe einen Bogen unter dein Wort. Prüfe deinen letzten Buchstaben.</p><div class="row">'+ahBtn('Check','Vergleichen','','go')+'</div>':
+ '<div class="row ahanswers">'+s.opts.map((v,j)=>ahBtn('Pick',v,j,s.kind==='ort'?'aharc':'')).join('')+'</div>'}
+ ${s.help?'<p class="ahnote">'+ahHelp[s.kind]+'</p>':'<div class="row">'+ahBtn('Hint','Hilf mir')+'</div>'}`+footer;
+ const answer=s.kind==='ort'?'Bogen '+s.correct:s.kind==='schreiben'?s.word:s.correct;
+ const shown=s.kind==='pilot'||s.kind==='schreiben'?'<div class="ahword">'+s.sy.split('-').map(t=>'<span class="ahsy">'+lvU(t).map(c=>LVV(c)?'<mark>'+esc(c)+'</mark>':esc(c)).join('')+'</span>').join(' ')+'</div>':'';
+ return head+`<h2>${s.miss?'Wir probieren es zusammen.':s.kind==='schreiben'?'Vergleicht das Wort.':'Das passt!'}</h2>${shown}
+ ${s.kind!=='schreiben'?'<p class="ahanswer">'+esc(answer)+'</p>':''}
+ <p>${s.miss||s.help||s.kind==='schreiben'?(s.kind==='anfang'?'Schwingt das Wort und hört nach der ersten Silbe auf. Deckt die Auswahl ab. Sprecht den Anfang zusammen und dann noch einmal allein.':s.kind==='ort'?'Berührt für jede Silbe einen Bogen von links nach rechts. Sprecht das Wort dabei noch einmal.':ahHelp[s.kind]):s.kind==='anfang'?'Decke die Auswahl ab. Sag die erste Silbe noch einmal und dann das ganze Wort.':'Sprich das ganze Wort noch einmal flüssig.'}</p>
+ <details><summary>Zum Nachschauen · ${ahRef(s.p)}</summary>${ahGuide(s.p)}</details>
+ <p class="hint">Für Erwachsene · Nur diese Aufgabe bewerten. Eine Auswahl zählt nie als selbst gelesen.</p>
+ <div class="row">${!s.help&&!s.miss?ahBtn('Rate','✓ Allein gelöst','solo','ok'):''}${ahBtn('Rate','Mit Hilfe','help')}${ahBtn('Rate','Noch üben','retry')}</div>`+footer;
+};
+const ahAction=(act,d)=>{
+ const a=ahState(),s=cur();
+ if(act==='ahOn'){a.on=!a.on;a.open=a.on}
+ else if(act==='ahPdf'){a.byScan=!a.byScan;a.open=true}
+ else if(act==='ahClear'){a.page=0;a.open=true}
+ else if(act==='ahSet'){
+  const n=Number($('ahNum')?.value),p=a.byScan?ahPdf(n):n;
+  if(!Number.isInteger(n)||!AHP[p]){$('ahErr').textContent=a.byScan?'Bitte PDF-Seite 3 bis 98 eingeben.':'Bitte Heftseite 2 bis 95 eingeben.';return}
+  a.page=p;a.date=lvDay();a.open=true;
+ }else{
+  if(!s||s.k!=='ahmini'||s.done||st.tab!=='lektion')return;
+  if(act==='ahPeek'&&!s.ph)s.peek=!s.peek;
+  else if(act==='ahShow'&&!s.ph){s.ph=1;s.peek=false}
+  else if(act==='ahHint'&&s.ph===1)s.help=true;
+  else if(act==='ahPick'&&s.ph===1&&s.opts[+d.v]){s.miss=s.opts[+d.v]!==s.correct;s.ph=2}
+  else if(act==='ahCheck'&&s.ph===1&&s.kind==='schreiben')s.ph=2;
+  else if(act==='ahSkip'||(act==='ahRate'&&s.ph===2&&['solo','help','retry'].includes(d.v))){
+   if(d.v==='solo'&&(s.help||s.miss))return;
+   s.res=act==='ahSkip'?'skip':d.v;s.done=true;
+   if(s.res!=='skip'){a.log.push({d:lvDay(),k:s.kind,id:s.id,g:s.g,p:s.p,r:s.res});a.log=a.log.slice(-100)}
+  }else return;
+ }
+ if(st.tab==='start')a.lastOpen=lvDay();else a.open=false;save();render();if(st.tab==='lektion')scrollTo({top:0});
+};
+const ahReport=()=>{
+ const a=ahState(),log=a.log;if(!log.length)return '';
+ return '<h4>Arbeitsheft A · letzte Beobachtungen</h4><p>Diese Ergebnisse zählen getrennt vom Lesen. Ein Tipp zählt als Hilfe.</p>'+ahKinds.map(k=>{
+  const e=ahLast(log,k);if(!e)return '';
+  const days=new Set(log.filter(x=>x.k===k&&x.r==='solo').map(x=>x.d)).size;
+  return `<p><b>${ahLabels[k]}</b> · ${esc(e.d)} · ${e.r==='solo'?'allein gelöst':e.r==='help'?'mit Hilfe':'noch üben'} · allein an ${days} ${days===1?'Tag':'Tagen'}</p>`;
+ }).join('');
+};
+
+const kbAct=(act,d,btn)=>{if(act.startsWith("ah"))return ahAction(act,d);const K=kbB(),R=st.les,s=cur(),D=lvDay();
  if(act=='offer'){K.on=d.v=='1';if(K.on&&!K.gseen)K.gseen=(st.school||[]).slice();K.offered=D;if(K.on&&st.lvb==null)lvB();save();render();return}
  if(act=='on'){K.on=!K.on;if(K.on&&!K.gseen)K.gseen=(st.school||[]).slice();staleLes();save();render();return}
  if(act=='style'){K.style=K.style=='alt'?'karibu':'alt';save();render();return}
@@ -2031,7 +2171,7 @@ const kbAct=(act,d,btn)=>{const K=kbB(),R=st.les,s=cur(),D=lvDay();
  if(act=='pr'){const x=s.items[s.i];if(!x)return;const code={i:'Ci',s:'Ci',h:'Ch',a:'Ca'}[d.v];lvRec(x,code,{L:x.L||kbLvl(x,kbSet()),tr:{}});s.res.push([x.t,x.fam,d.v]);s.i++;if(s.i>=s.items.length){s.done=true;K.probes.push({d:D,r:s.res});if(K.probes.length>60)K.probes.splice(0,K.probes.length-60)}save();render();return}
 };
 stage.addEventListener('click',e=>{const b=e.target.closest('[data-kb]');if(!b||!stage.contains(b))return;e.stopImmediatePropagation();kbAct(b.dataset.kb,b.dataset,b)},true);
-stage.addEventListener('keydown',e=>{if(e.target&&e.target.id=='kbp'&&e.key=='Enter'){e.preventDefault();kbAct('setp',{})}});
+stage.addEventListener('keydown',e=>{if(e.target?.id==='ahNum'&&e.key==='Enter'){e.preventDefault();ahAction('ahSet',{});return}if(e.target&&e.target.id=='kbp'&&e.key=='Enter'){e.preventDefault();kbAct('setp',{})}});
 /* ---------- finish ---------- */
 const kbFinish=R=>{const kc=R.kc||{},b=lvB(),K=kbB(),acc=R.tot?R.ok/R.tot:1;R.stars=R.stop?1:acc>=.9?3:acc>=.7?2:1;R.pass=true;R.fin=true;st.stars+=R.stars;
  const done=R.steps.slice(0,R.si).filter(z=>z.done).length;K.hist.push({d:R.d||lvDay(),li:R.li,bp:R.bp||0,n:done,of:R.steps.length-1,ci:kc.Ci||0,ch:(kc.Ch||0)+(kc.Bh||0),ca:(kc.Ca||0)+(kc.Ba||0),stop:R.stop?1:0,simple:R.simple?1:0,chal:R.chal?1:0});if(K.hist.length>200)K.hist.splice(0,K.hist.length-200);
@@ -2044,10 +2184,11 @@ const kbNextText=()=>{const S=kbSet();if(lvBegOn()){const B=lvBegState(S);return
 /* ---------- start page ---------- */
 const kbHome=()=>{const K=kbB(),D=lvDay(),R=st.les,run=R&&R.kb&&!R.fin&&R.d==D&&R.li==-3,today=K.today&&K.today.d==D?K.today.p:null,pg=today?kbPg(today):null,S=kbSet(),doneT=K.hist.some(h=>h.d==D&&h.li==-3&&!h.stop);
  const lastP=K.probes.length?K.probes[K.probes.length-1].d:null,probeDue=K.hist.filter(h=>h.li==-3).length>=3&&(!lastP||kbDays(lastP,D)>=7);
- const rec=!today?kbRec(S):null;
+ const rec=!today&&!ahActive()?kbRec(S):null;
  return `<div class="kbhome"><div class="kbmain"><div><b style="font-size:22px">📘 Heute üben</b><p class="hint" style="margin:0">${run?`Weiter – Schritt ${R.si+1} von ${R.steps.length}`:doneT?'✓ Heute schon geübt – noch eine kurze Runde?':'Alles der Reihe nach · ca. 10–15 Minuten'}</p></div><button class="nextbtn" data-kb="today">${run?'▶ Weiter':'▶ Heute üben'}</button></div>
- <div class="kbpage"><label for="kbp"><b>🏫 Heute in der Schule – ${K.pdfIn?'PDF-Seite':'Seite'}</b></label><input id="kbp" type="number" inputmode="numeric" min="${K.pdfIn?1:2}" max="${K.pdfIn?116:117}" value="${today?(K.pdfIn?today-1:today):''}" aria-label="Seitenzahl"><button class="btn" data-kb="setp">✓</button><button class="linkb" data-kb="pdfin">${K.pdfIn?'Ich habe die Buchseite':'Ich habe die PDF-Seite'}</button>${today?`<button class="linkb" data-kb="clr">löschen</button>`:''}<span id="kbpm" class="hint" role="status"></span></div>
+ <div class="kbpage"><label for="kbp"><b>🏫 Heute in der Schule – Fibel, ${K.pdfIn?'PDF-Seite':'Seite'}</b></label><input id="kbp" type="number" inputmode="numeric" min="${K.pdfIn?1:2}" max="${K.pdfIn?116:117}" value="${today?(K.pdfIn?today-1:today):''}" aria-label="Seitenzahl"><button class="btn" data-kb="setp">✓</button><button class="linkb" data-kb="pdfin">${K.pdfIn?'Ich habe die Buchseite':'Ich habe die PDF-Seite'}</button>${today?`<button class="linkb" data-kb="clr">löschen</button>`:''}<span id="kbpm" class="hint" role="status"></span></div>
  ${pg?`<p style="margin:0">${kbRef(pg.bp)}: <b>${esc(kbFitText(pg.bp,S).includes('Buchstabe, den du noch nicht')?'Buchstabenseite':pg.title)}</b> – kommt heute im Üben dran. <button class="linkb" data-kb="page" data-p="${pg.bp}">Nur diese Seite üben</button></p>`:rec?`<p class="hint" style="margin:0">Karibu-Tipp: Seite ${rec.bp} (PDF ${rec.bp-1}) – ${esc(rec.why||'')}</p>`:''}
+ ${ahHome()}
  ${probeDue?`<p style="margin:0"><button class="linkb" data-kb="probe">📋 Wochen-Check (2 Minuten, freiwillig)</button></p>`:''}</div>`};
 const kbOffer=()=>{if(st.kb!=null||!(st.school||[]).length)return '';return `<div class="school kboffer"><div><b>📘 Lernt er mit Karibu (Ausgabe Bayern)?</b><p class="hint" style="margin:0">Dann passt die App die Übungen und Hinweise an das Schulbuch an. Jederzeit wieder ausschaltbar.</p></div><div class="row" style="margin:0"><button class="btn go" data-kb="offer" data-v="1">Ja, Karibu-Profil einschalten</button><button class="btn" data-kb="offer" data-v="0">Nein</button></div></div>`};
 /* ---------- parent page ---------- */
@@ -2066,7 +2207,7 @@ const kbParent=()=>{const K=kbB(),S=kbSet(),b=lvB(),D=lvDay(),E=lvItems().map(([
  ${rec?`<p><b>Hilfreich im Buch:</b> Seite ${rec.bp} (PDF ${rec.bp-1}) – ${esc(rec.why||'')}</p>`:''}
  <p><b>Woran du Fortschritt erkennst:</b> ${tr} Silben/Wörter beim allerersten Allein-Versuch richtig (Übertragung) · ${dr} an einem späteren Tag wieder allein gelesen. Nur „✓ Selbstständig richtig“ zählt; Buch, Finger-Rutsche und Zuhören zählen nie als Lesebeweis.</p>
  <p><b>Beobachtungen (14 Tage):</b> ${Object.keys(oc).length?KBOBS.filter(([k])=>oc[k]).map(([k,t])=>`${t} ${oc[k]}×`).join(' · '):'keine'}${pat?`<br>💡 ${esc({name:'Er sagt oft den Buchstabennamen. Übt den Laut mit der Lautgebärde; „Heute üben“ beginnt jetzt damit.',e:'Er setzt oft ein e dazwischen. Lange Laute halten; kurze Laute nur antippen, Mund schon auf dem Piloten.',pause:'Er macht oft eine Pause zwischen den Lauten. Die Finger-Rutsche und der Weg über am, im, an, in helfen.',guess:'Er rät oft. Bild zudecken, Silbe für Silbe; Übungen, bei denen nur ein Laut anders ist.'}[pat])}`:''}</p>
- <h4>📋 Wochen-Check</h4>${pr?`<div class="scroll"><table class="dash"><thead><tr><th>Datum</th><th>Bekannte allein</th><th>Neue allein</th><th>davon langsam</th></tr></thead><tbody>${pr}</tbody></table></div>`:'<p class="hint">Noch keiner. Freiwillig, etwa einmal pro Woche – bekannte und neue Silben, ohne Hilfe und ohne Zeit.</p>'}<p><button class="btn" data-kb="probe">📋 Wochen-Check jetzt</button></p>
+ ${ahReport()}<h4>📋 Wochen-Check</h4>${pr?`<div class="scroll"><table class="dash"><thead><tr><th>Datum</th><th>Bekannte allein</th><th>Neue allein</th><th>davon langsam</th></tr></thead><tbody>${pr}</tbody></table></div>`:'<p class="hint">Noch keiner. Freiwillig, etwa einmal pro Woche – bekannte und neue Silben, ohne Hilfe und ohne Zeit.</p>'}<p><button class="btn" data-kb="probe">📋 Wochen-Check jetzt</button></p>
  <h4>Karibu-Seiten</h4>${ph.length?`<p>${ph.map(r=>`${r[0]}: Seite ${r[1]} ${RN[r[2]]||''}`).join('<br>')}</p>`:'<p class="hint">Noch keine.</p>'}
  <h4>Einstellungen</h4><p><button class="btn ${K.on?'ok':''}" data-kb="on">${K.on?'✓ Karibu-Profil an':'○ Karibu-Profil aus'}</button> <button class="btn ${K.style!='alt'?'ok':''}" data-kb="style">${K.style!='alt'?'✓ Karibu-Darstellung (schwarz/grün, gelbe Piloten, Rutsche)':'○ Bisherige Darstellung (blau/rot)'}</button></p>
  <p><b>Ganzwörter</b> <span class="hint">(aus Karibu, eingerahmt; nur wenn er sie in der Schule schon als Ganzwort hatte)</span><br>${KBSW.map(([w,p])=>{const r=K.swr[w];return `<button class="btn ${K.sight.includes(w)?'ok':''}" data-kb="swon" data-w="${w}">${K.sight.includes(w)?'✓':'○'} ${w} <small>S. ${p}${r?` · erkannt ${r.ok}/${r.n}`:''}</small></button>`}).join(' ')}</p>
