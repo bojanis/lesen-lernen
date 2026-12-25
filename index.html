@@ -380,7 +380,7 @@ const ALLW=Object.values(WL).flatMap(l=>l.w),SN=Object.values(SL).reduce((n,l)=>
 /* ---------- state ---------- */
 let st={tab:'start',li:12,flash:'Ma',wl:1,wi:0,shown:false,sl:1,si:0,sshown:false,story:0,qt:'bild',ql:1,q:null,stars:0,seen:[],read:[],sread:[],ans:{},help:true,mast:{},prac:[],speech:{rate:'slow',voice:''},path:{cur:0,done:{}},les:null,log:{},flu:[],mins:0,school:[],schoolSync:true,schoolSeen:[],slog:[],name:'',unlock:false,srs:{},pchk:{},schoolPat:[],vloc:false,lvb:null,lvs:null,lvv:'',kb:null};
 const DEF=JSON.parse(JSON.stringify(st));
-const APPV='2026-12-29';/* app build: before a new build first touches the saved progress, a copy is kept (parent page: restore) */
+const APPV='2026-12-30';/* app build: before a new build first touches the saved progress, a copy is kept (parent page: restore) */
 try{const raw=localStorage.getItem('lesenV2'),s=JSON.parse(raw||'null');if(s){Object.assign(st,s);if(s.app!==APPV){try{localStorage.setItem('lesenV2_bak',raw);localStorage.setItem('lesenV2_bakd',JSON.stringify({d:new Date().toISOString(),from:s.app||'2026-12-early'}))}catch(e){}}}else st.stars=+localStorage.getItem('lesenStars')||0}catch(e){}
 st.app=APPV;
 let STORE=true;try{localStorage.setItem('lesenT','1');localStorage.removeItem('lesenT')}catch(e){STORE=false}
@@ -834,6 +834,7 @@ const X=(x,b,d)=>{const R=st.les,s=cur();
  if(x=='instr'){enterSpeak();return}
  if(x=='back'){R.si=Math.max(0,R.si-1);repairLes();render();enterSpeak();return}
  if(x=='repeat'){st.les=newRun(R.li);render();scrollTo({top:0});enterSpeak();return}
+ if(x=='next'&&s.k=='trace'&&!s.done)return X('tfertig',b,d);
  if(x=='next'){if(!s.done)return;
   if(s.k=='urkunde'){goHome();return}
   if(s.k=='fertig'){if(R.li<0){goHome();return}if(!R.pass){st.les=newRun(R.li)}else if(R.steps[R.si+1]){R.si++}else{const n=nextIdx();if(n<LS.length&&n!=R.li&&!locked(n))st.les=newRun(n);else{goHome();return}}}
@@ -889,7 +890,7 @@ const trReset=()=>{TR.tok++;TR.strokes=[];TR.ready=false;TR.msg='';TR.cur=null;T
 const trOff=()=>{if(TR.s){trReset();TR.s=null;TR.i=-1;TR.txt=''}TR.G=null;clearTimeout(TR.rz)};
 const obin=(dx,dy)=>Math.round((((Math.atan2(dy,dx)%Math.PI)+Math.PI)%Math.PI)/(Math.PI/8))%8; // stroke orientation, 8 bins over 180°
 const trIs=s=>TR.s===s&&TR.i===s.i&&TR.txt===s.items[s.i];
-const trUI=()=>{const b=$('tfertig');if(b){b.disabled=!TR.ready;b.setAttribute('aria-disabled',String(!TR.ready))}const m=$('tmsg');if(m)m.textContent=TR.msg};
+const trUI=()=>{const b=$('tfertig');if(b){b.disabled=!TR.ready;b.setAttribute('aria-disabled',String(!TR.ready));const n=$('lnext');if(n&&cur()?.k=='trace'&&!cur().done)n.disabled=!TR.ready}const m=$('tmsg');if(m)m.textContent=TR.msg};
 const setupTrace=async()=>{const c=$('tc');if(!c)return;const s=cur(),txt=s.items[s.i];
  if(!trIs(s)){trReset();TR.s=s;TR.i=s.i;TR.txt=txt}
  const tok=++TR.tok;TR.pid=null;TR.cur=null;TR.G=null;TR.hl=null;trUI();
@@ -1024,7 +1025,7 @@ lektion(){const R=st.les;if(!R)return views.start();const s=R.steps[R.si],last=s
  return `<div class="lhead"><button class="home" data-x="home" aria-label="Zur Karte">🏠</button><div class="dots">${R.steps.map((_,i)=>`<i class="${i<R.si?'d':i==R.si?'c':''}"></i>`).join('')}</div><b>${LSX(R.li).n}</b>${R.kb&&!last?'<button class="btn kbstop" data-kb="stop">😴 Für heute genug</button>':''}</div>
  <div class="instr"><button data-x="instr" aria-label="Aufgabe vorlesen">🔊</button><p>${['laut','anlaut','reim'].includes(s.k)?esc(INS[s.k](s)).replace(/[A-ZÄÖÜ][a-zäöüß]+/g,m=>rd(m)||/^(Hör|Hörst|Welches|Was|Das|Am|In|Im|Es|Sonne|Bild|Laut|Wort|Wörtern|Wortende|Wortanfang|Meistens|Manchmal|Nach|Bei|Y|C|X|V|S|Q)$/.test(m)?m:'👂'):INS[s.k](s)}</p></div>
  <div class="task">${SV[s.k](s)}</div>
- <div class="nextbar">${R.si>0&&!last&&s.k!='urkunde'?'<button class="btn" data-x="back" aria-label="Zurück">←</button>':''}<button class="nextbtn" data-x="next" ${s.done?'':'disabled'}>${lbl}</button></div>`},
+ <div class="nextbar">${R.si>0&&!last&&s.k!='urkunde'?'<button class="btn" data-x="back" aria-label="Zurück">←</button>':''}<button class="nextbtn" id="lnext" data-x="next" ${s.done||s.k=='trace'&&trIs(s)&&TR.ready?'':'disabled'}>${lbl}</button></div>`},
 start(){const n=nextIdx(),all=n>=LS.length,sc=st.school||[],has=sc.length>0,a1=LS.findIndex(l=>l.k=='long'),a2=LS.findIndex(l=>l.k=='story');
  const G=[['Laute und Buchstaben',0,a1],['Lesen',a1,a2],['Geschichten',a2,LS.length-1],['Abschluss',LS.length-1,LS.length]];
  const pathOk=!all&&allowed(n),schoolFirst=has&&!pathOk,prog=st.les&&!st.les.fin&&st.les.si>0,progS=prog&&st.les.li==-1,progB=prog&&st.les.li<=-10,progP=prog&&st.les.li==n;
