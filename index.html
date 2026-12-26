@@ -278,7 +278,7 @@ nav[hidden]{display:none}
 <a href="#start">🗺️ Lernweg</a><a href="#verbinden">🔗 Laute verbinden</a><a href="#buchstaben">Buchstaben</a><a href="#silben">Silben</a><a href="#woerter">Wörter</a><a href="#saetze">Sätze</a><a href="#geschichten">Geschichten</a><a href="#buecher">📚 Bücher</a><a href="#quiz">Quiz</a>
 </nav>
 <div id="pause" hidden><div><div class="pic">🌳🤸</div><h2>Super gelesen! Zeit für eine Pause.</h2><p>Dein Kopf hat viel gearbeitet. Trink etwas, beweg dich – später geht es weiter.</p><button class="btn go" id="resume">Weiter (für Erwachsene)</button></div></div>
-<main><p id="storeWarn" class="warn" hidden>Progress cannot be saved in this browser (private window or blocked storage). Use a normal browser window, or save a backup file in the parent overview.</p><p id="voiceWarn" class="warn" hidden>No German voice was found on this device, so read-aloud may sound wrong. On iPhone/iPad add one under Settings › Accessibility › Spoken Content › Voices › German.</p><section class="stage" id="stage" aria-live="polite"></section></main>
+<main><p id="saveWarn" class="warn" hidden>⚠️ Der Fortschritt konnte gerade <b>nicht gespeichert</b> werden (Speicher voll oder blockiert). Alles bleibt sichtbar, solange die Seite offen ist. Bitte jetzt in der <a href="#eltern">Eltern-Übersicht</a> eine Sicherungsdatei speichern.</p><p id="storeWarn" class="warn" hidden>Progress cannot be saved in this browser (private window or blocked storage). Use a normal browser window, or save a backup file in the parent overview.</p><p id="voiceWarn" class="warn" hidden>No German voice was found on this device, so read-aloud may sound wrong. On iPhone/iPad add one under Settings › Accessibility › Spoken Content › Voices › German.</p><section class="stage" id="stage" aria-live="polite"></section></main>
 <section class="parent"><div>
 <div><h2>How the path works</h2><p>Tap the big green “Los geht’s” button. Each lesson is a chain of short steps: hear a sound, find it in words, trace it, read syllables and words, build words with letter tiles, read sentences, and write on paper. Every instruction is read aloud, and “Weiter” only lights up when a step is really done.</p></div>
 <div><h2>Your part (10–15 min a day)</h2><p>Sit beside him. He reads aloud before tapping a picture or the speaker. Check his paper writing (letter direction and shape). After a story, ask him to retell it in his own words – that is the best test of understanding.</p></div>
@@ -378,16 +378,16 @@ const PRAISE=['Super!','Toll!','Prima!','Klasse!','Richtig!','Spitze!','Wunderba
 const ALLW=Object.values(WL).flatMap(l=>l.w),SN=Object.values(SL).reduce((n,l)=>n+l.s.length,0);
 
 /* ---------- state ---------- */
-let st={tab:'start',li:12,flash:'Ma',wl:1,wi:0,shown:false,sl:1,si:0,sshown:false,story:0,qt:'bild',ql:1,q:null,stars:0,seen:[],read:[],sread:[],ans:{},help:true,mast:{},prac:[],speech:{rate:'slow',voice:''},path:{cur:0,done:{}},les:null,log:{},flu:[],mins:0,school:[],schoolSync:true,schoolSeen:[],slog:[],name:'',unlock:false,srs:{},pchk:{},schoolPat:[],vloc:false,lvb:null,lvs:null,lvv:'',kb:null};
+let st={tab:'start',li:12,flash:'Ma',wl:1,wi:0,shown:false,sl:1,si:0,sshown:false,story:0,qt:'bild',ql:1,q:null,stars:0,seen:[],read:[],sread:[],ans:{},help:true,mast:{},prac:[],speech:{rate:'slow',voice:''},path:{cur:0,done:{}},les:null,log:{},flu:[],mins:0,school:[],schoolSync:true,schoolSeen:[],slog:[],name:'',unlock:false,srs:{},pchk:{},schoolPat:[],vloc:false,lvb:null,lvs:null,lvv:'',kb:null,lf:null,schoolEver:0,schN:0};
 const DEF=JSON.parse(JSON.stringify(st));
-const APPV='2026-12-30';/* app build: before a new build first touches the saved progress, a copy is kept (parent page: restore) */
+const APPV='2027-01-04';/* app build: before a new build first touches the saved progress, a copy is kept (parent page: restore) */
 try{const raw=localStorage.getItem('lesenV2'),s=JSON.parse(raw||'null');if(s){Object.assign(st,s);if(s.app!==APPV){try{localStorage.setItem('lesenV2_bak',raw);localStorage.setItem('lesenV2_bakd',JSON.stringify({d:new Date().toISOString(),from:s.app||'2026-12-early'}))}catch(e){}}}else st.stars=+localStorage.getItem('lesenStars')||0}catch(e){}
 st.app=APPV;
 let STORE=true;try{localStorage.setItem('lesenT','1');localStorage.removeItem('lesenT')}catch(e){STORE=false}
-const KEYS=['stars','seen','read','sread','ans','help','mast','prac','path','les','name','unlock','speech','log','flu','mins','school','schoolSync','schoolSeen','slog','srs','pchk','schoolPat','vloc','patSync','useen','seenS','expo','cv','sylc','blog','usec','strict','app','lvb','lvs','kb'];
+const KEYS=['lf','schoolEver','schN','stars','seen','read','sread','ans','help','mast','prac','path','les','name','unlock','speech','log','flu','mins','school','schoolSync','schoolSeen','slog','srs','pchk','schoolPat','vloc','patSync','useen','seenS','expo','cv','sylc','blog','usec','strict','app','lvb','lvs','kb'];
 const CV=5;/* exercise-content version: unfinished lessons from older content are rebuilt */
 const snap=()=>{const o={v:3,lsn:LS.map(l=>l.n),cv:CV};KEYS.forEach(k=>o[k]=st[k]);return o};
-const save=()=>{try{localStorage.setItem('lesenV2',JSON.stringify(snap()))}catch(e){}};
+let SAVEFAIL=0,IMPDRY=0;const save=()=>{if(IMPDRY)return true;let ok=true;try{localStorage.setItem('lesenV2',JSON.stringify(snap()))}catch(e){ok=false}if(!ok!==!!SAVEFAIL){SAVEFAIL=ok?0:Date.now();const w=document.getElementById('saveWarn');if(w)w.hidden=ok}return ok};
 const $=i=>document.getElementById(i),stage=$('stage');
 
 /* ---------- speech ---------- */
@@ -580,7 +580,8 @@ const miniHTML=(s,a)=>{const top=`<div class="sthead"><h2>${text(s.t)}</h2><div 
  if(s.i<0)return top+`<div class="row"><button class="btn go" data-${a}="mgo">✓ Fertig gelesen</button></div>`;if(s.i>=s.qs.length)return top+doneV('🧐','Super verstanden!');const [t]=s.qs[s.i];
  return top+`<p class="hint" style="text-align:center;margin:10px 0 0">Steht das in der Geschichte? · ${s.i+1} von ${s.qs.length}</p><div class="sent">${staticText(t)}</div>${s.wq!=null?`<div class="row" style="margin-top:0"><button class="btn" data-say="${plain(t)}">🔊 Hilfe</button></div>`:''}<div class="yn"><button data-${a}="mq" data-v="1" class="${s.wq===1?'no':''}">✔ Ja</button><button data-${a}="mq" data-v="0" class="${s.wq===0?'no':''}">✘ Nein</button></div>`};
 /* free practice: once school letters are ticked, only words and sentences made of exactly those letters */
-const SX=()=>st.strict!==false&&(st.school||[]).length?new Set(st.school):null;
+const SCR=()=>{const f=st.lf,sc=st.school||[];if(!f||typeof f!='object'||!Array.isArray(f.q)||!f.q.length)return sc;const r=sc.filter(g=>!(f.q.includes(g)&&!(f.done&&f.done[g])));return r.length?r:sc};
+const SX=()=>st.strict!==false&&SCR().length?new Set(SCR()):null;
 const MYW=()=>{const x=SX();return BANK.filter(w=>!IRR.has(w[0])&&(!x||okW(w[0],x))).sort((a,b)=>a[2].split('-').length-b[2].split('-').length||a[0].length-b[0].length||a[0].localeCompare(b[0]))};
 let MYSc=null;const MYS=()=>{const x=SX(),k=x?[...x].sort().join():'*';if(MYSc&&MYSc.k==k)return MYSc.v;const seen=new Set(),ok=y=>{const p=plain(y[0]);if(seen.has(p)||(x&&!okW(p,x)))return false;seen.add(p);return true};
  const cur=[...SENTS,...SL[3].s].filter(ok),g=shuffle(GEN.map(y=>[y.t,y.p])).filter(ok).slice(0,Math.max(60,300-cur.length));MYSc={k,v:[...cur,...g]};return MYSc.v};
@@ -657,8 +658,8 @@ const sylMix=(set,neu)=>{const c=CS.filter(x=>set.has(x)),v=VS.filter(x=>set.has
  add(pick(A.filter(isN),3));add(pick(A.filter(x=>!isN(x)),3));add(shuffle(A.filter(x=>!out.includes(x))).sort((a,b)=>(cnt[a]||0)-(cnt[b]||0)).slice(0,8-out.length));return shuffle(out)};
 const silbenList=(set,neu)=>{const c=CS.filter(x=>set.has(x)),v=VS.filter(x=>set.has(x)),out=[];c.forEach(a=>v.forEach(b=>{if(neu.has(a)||neu.has(b))out.push(cap(a)+b)}));if(set.size<=6)v.forEach(b=>c.forEach(a=>{if(neu.has(a)||neu.has(b))out.push(cap(b)+a)}));return pick([...new Set(out)],8)};
 
-const build=li=>{const D=LS[li],set=learned(D.u),out=[],pool=BANK.filter(w=>okW(w[0],set)&&(D.k!='let'&&D.k!='check'||w[2].split('-').length<=3));
- const G=D.k=='let'?(D.g.some(g=>!SCH().has(g.toLowerCase()))?D.g.filter(g=>!SCH().has(g.toLowerCase())):D.g):null,neu=G?new Set(G.map(g=>g.toLowerCase())):null,hasNew=w=>!neu||[...req(w)].some(r=>neu.has(r)),newW=pool.filter(w=>hasNew(w[0]));
+const build=li=>{const D=LS[li],SY=st.schoolSync&&(st.school||[]).length&&D.k=='let',set=SY?new Set(st.school):learned(D.u),out=[],pool=BANK.filter(w=>okW(w[0],set)&&(D.k!='let'&&D.k!='check'||w[2].split('-').length<=3));
+ const G=D.k=='let'?(SY?D.g.filter(g=>SCH().has(g.toLowerCase())):D.g.some(g=>!SCH().has(g.toLowerCase()))?D.g.filter(g=>!SCH().has(g.toLowerCase())):D.g):null,neu=G?new Set(G.map(g=>g.toLowerCase())):null,hasNew=w=>!neu||[...req(w)].some(r=>neu.has(r)),newW=pool.filter(w=>hasNew(w[0]));
  const sp=sentPool(set),yp=ynPool(set),allYN=YN.map((_,i)=>i),ps=psAt(D.u),spool=pool.filter(w=>spellOK(w[0],set,ps)),snew=spool.filter(w=>hasNew(w[0]));
  /* syllable building of long words: only words whose spelling rules are allowed; fill with rule-free long words */
  const sylPick=(base,n)=>{const a=wpick(base.filter(w=>spellOK(w[0],set,ps)),n);return a.concat(wpick(BANK.filter(w=>!a.includes(w)&&w[2].split('-').length>=3&&spellOK(w[0],set,ps)),n-a.length))};
@@ -695,13 +696,13 @@ const build=li=>{const D=LS[li],set=learned(D.u),out=[],pool=BANK.filter(w=>okW(
  return tidy(out,ps,spool)};
 const SCHOOL={k:'school',n:'Schulbuchstaben',u:LAST};
 const LSX=li=>li<=-10?(()=>{const [b,c]=bookOf(li),C=BOOKS[b]&&BOOKS[b].ch[c];return {k:'book',n:C?'📚 '+C.n:'📚 Buch',u:LAST}})():li<-1?{k:'kb',n:KBL[li]||'📘 Karibu',u:LAST}:li<0?SCHOOL:LS[li];
-const buildSchool=()=>{const sc=st.school||[],set=new Set(sc),out=[],newest=sc.slice(-2),neu=new Set(newest);
+const buildSchool=()=>{const sc=SCR(),set=new Set(sc),out=[],fg=lfFocus(),newest=fg?[fg]:lfRecent(2),neu=new Set(newest),rot=(st.schN=(st.schN||0)+1)%3,D_=lvDay();
  const pool=BANK.filter(w=>okW(w[0],set)&&w[2].split('-').length<=3&&!IRR.has(w[0])),hasNew=w=>[...req(w)].some(r=>neu.has(r)),newW=pool.filter(w=>hasNew(w[0]));
  const sp=sentPool(set),yp=ynPool(set),Lg=g=>L.find(l=>l[0].toLowerCase()==g)?.[0],spool=pool.filter(w=>spellOK(w[0],set,new Set(st.schoolPat||[])));
- out.push(...lvSchoolStep(set));out.push(...revStep(set,new Set(st.schoolPat||[])));
- newest.filter(g=>!(st.schoolSeen||[]).includes(g)).forEach(g=>{const G=Lg(g);if(!G)return;out.push({k:'laut',g:G});const a=anlautStep(G);if(a)out.push(a);out.push({k:'trace',items:[...new Set([G,G.toLowerCase()])],i:0})});
- if(sc.length<16)out.push(Math.random()<.5?reimStep():klatschStep());
- const sl=sylMix(set,neu);if(sl.length)out.push({k:'silben',list:sl,heard:[]});const bl=blendStep(sl,pool);if(bl)out.push(bl);
+ if(lfPend().some(g=>lfS().later[g]!=D_))out.push({k:'lfask',done:true});const lvo=lvSchoolStep(set);
+ out.push(...lvo);const rv=revStep(set,new Set(st.schoolPat||[]));if(rot!=1)out.push(...rv);
+ if(sc.length<16)out.push(rot==1?klatschStep():Math.random()<.5?reimStep():klatschStep());
+ const sl=sylMix(set,neu);const slS=sl.length?{k:'silben',list:sl,heard:[]}:null,bl=blendStep(sl,pool);if(rot==2){if(bl)out.push(bl);if(slS)out.push(slS)}else{if(slS)out.push(slS);if(bl)out.push(bl)}if(rot==1)out.push(...rv);
  const ww=[...pick(newW,4)];ww.push(...pick(pool.filter(w=>!ww.includes(w)),7-ww.length));if(ww.length)out.push({k:'woerter',list:ww,i:0});
  if(pool.length>=2)out.push(bildStep(pick(pool,4)));
  const sw=wpick(spool.filter(w=>w[0].length<=7),3);if(sw.length)out.push(schreibStep(sw,set));
@@ -711,16 +712,21 @@ const buildSchool=()=>{const sc=st.school||[],set=new Set(sc),out=[],newest=sc.s
  if(pool.length>=4)out.push(flinkStep(pick(pool.filter(w=>w[2].split('-').length<=2),8).map(w=>w[2])));
  if(sc.length>=10){const dk=wpick(spool.filter(w=>w[0].length<=6),2);if(dk.length)out.push(diktatStep(dk))}
  const pl=[...pick(spool.length?spool:pool,2).map(w=>w[0]),...pick(pz,1).map(x=>plain(x[0]))];out.push({k:'papier',lines:pl.length?pl:[(newest.length?newest:sc).map(g=>cap(g)+' '+g).join('    ')]});
+ {/* rotate the first exercise; place the independent blending chance later, separated from the guided one */
+  const gi=out.findIndex(z=>z.sch=='g');if(gi>=0){const gs=out.splice(gi,1)[0],act=out.map((z,i)=>z.done?-1:i).filter(i=>i>=0),r=rot%3;
+   if(r==2&&act.length>=2){const mv=out.splice(act[1],1)[0];out.splice(act[0],0,mv);out.splice(act[0]+2,0,gs)}else if(r==1&&act.length>=1)out.splice(act[0]+1,0,gs);else out.splice(act.length?act[0]:out.length,0,gs);
+   const ck=lvSchoolCheck(gs,set);if(ck){const g2=out.indexOf(gs),tgt=out.findIndex((z,i)=>i>=g2+3&&['woerter','bild','schreib','saetze','yn','mini','puz','flink','papier'].includes(z.k));out.splice(tgt>=0?tgt:out.length,0,ck)}}}
  out.push({k:'fertig',done:true});return tidy(out,new Set(st.schoolPat||[]),spool)};
 /* last pass over every lesson: copy lines only with allowed spelling rules (school switch), and no empty exercise (no dead end) */
 const cpOK=(t,ps)=>!patOn()||String(t).split(/\s+/).every(x=>{x=x.replace(/[^\p{L}]/gu,'');return !x||[...pats(x)].every(p=>ps.has(p))});
 const tidy=(out,ps,spool)=>{out.forEach(s=>{if(s.k=='papier'&&!s.retell){const ok=s.lines.filter(t=>cpOK(t,ps));s.lines=ok.length?ok:pick(spool,2).map(w=>w[0])}});
  return out.filter(s=>s.done||!['list','rounds','items','lines'].some(k=>Array.isArray(s[k])&&!s[k].length))};
 const covered=i=>{const l=LS[i],sc=st.school||[];if(!sc.length)return false;const all=[...learned0(l.u)].every(g=>sc.includes(g));return all&&(l.k=='let'||(l.k=='pat'&&(st.schoolPat||[]).includes(l.p)))};
-const allowed=i=>{if(patWait(i))return false;if(!(st.schoolSync&&(st.school||[]).length))return true;return [...learned0(LS[i].u)].every(g=>st.school.includes(g))};
+const allowed=i=>{if(patWait(i))return false;if(!(st.schoolSync&&(st.school||[]).length))return true;const l=LS[i];if(l.k=='let')return l.g.some(g=>st.school.includes(g.toLowerCase()))&&(i==0||covered(0)||!!st.path.done[0]);return [...learned0(l.u)].every(g=>st.school.includes(g))};
+const missing=i=>{const l=LS[i];if(l.k=='let'&&i>0&&!(covered(0)||st.path.done[0]))return ['zuerst M A'];return l.k=='let'?l.g.filter(g=>!(st.school||[]).includes(g.toLowerCase())):[...learned0(l.u)].filter(g=>!(st.school||[]).includes(g)).map(cap)};
 /* spelling lessons the school has not had yet are skipped, not blocking; they come back once ticked */
-const nextIdx=()=>{for(let i=0;i<Math.min(st.path.cur,LS.length);i++)if(LS[i].k=='pat'&&patOn()&&!patWait(i)&&!covered(i)&&!st.path.done[i]&&allowed(i))return i;for(let i=st.path.cur;i<LS.length;i++)if(!covered(i)&&!st.path.done[i]&&!patWait(i))return i;return LS.length};
-const locked=i=>{const cv=covered(i),dn=st.path.done[i];return !cv&&!st.unlock&&(!allowed(i)||!dn&&i>nextIdx())};
+const nextIdx=()=>{for(let i=0;i<Math.min(st.path.cur,LS.length);i++)if(LS[i].k=='pat'&&patOn()&&!patWait(i)&&!covered(i)&&!st.path.done[i]&&allowed(i))return i;const sy=st.schoolSync&&(st.school||[]).length;if(sy)for(let i=st.path.cur;i<LS.length;i++)if(!covered(i)&&!st.path.done[i]&&!patWait(i)&&allowed(i))return i;for(let i=st.path.cur;i<LS.length;i++)if(!covered(i)&&!st.path.done[i]&&!patWait(i))return i;return LS.length};
+const locked=i=>{const cv=covered(i),dn=st.path.done[i];if(st.schoolSync&&(st.school||[]).length&&LS[i].k=='let'&&allowed(i))return false;return !cv&&!st.unlock&&(!allowed(i)||!dn&&i>nextIdx())};
 const newRun=li=>{UC=new Set();let steps;try{steps=li<=-10?buildBook(li):li<-1?kbBuild(li):li<0?buildSchool():build(li)}finally{const c=UC;UC=null;if(steps)bump([...usedKeys(steps)].filter(k=>c.has(k)||k.startsWith('s#')||k.startsWith('mt#')))}const S_=st.seenS=st.seenS||[];steps.forEach(s=>{(s.k=='saetze'?s.list.map(x=>x[0]):s.k=='yn'?s.rounds.map(r=>yv(r)[1]):s.k=='puz'?s.list.map(x=>x.t):[]).forEach(t=>{const p=plain(t);if(!S_.includes(p))S_.push(p)})});if(S_.length>600)S_.splice(0,S_.length-600);return kbWrap({li,steps,si:0,ok:0,tot:0})};
 const cur=()=>st.les?.steps[st.les.si];
 const SK={mini:'comp',anlaut:'phon',reim:'phon',klatsch:'phon',kl2:'phon',woerter:'dec',bild:'dec',schreib:'spell',diktat:'spell',luecke:'spell',bq:'comp',yn:'comp',story:'comp',puz:'comp'},SKN={phon:'Laute hören',dec:'Wörter lesen',spell:'Schreiben',comp:'Verstehen'},SKE={phon:'sounds',dec:'reading',spell:'writing',comp:'understanding'};
@@ -735,7 +741,7 @@ const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 const colSyl=x=>{const m=x.match(/^([^aeiouäöü]*)(.*)$/i);return `<span class="cs0">${m[1]}</span><span class="cs1">${m[2]}</span>`};
 
 /* ---------- learning path: step views ---------- */
-const lset=()=>{const R=st.les;return !R?null:R.li<0?new Set(st.school||[]):learned(LSX(R.li).u)};
+const lset=()=>{const R=st.les;return !R?null:R.li<0?new Set(st.school||[]):R.li<LS.length&&LS[R.li].k=='let'&&st.schoolSync&&(st.school||[]).length?new Set(st.school):learned(LSX(R.li).u)};
 const rd=w=>{const s=lset();return !s||[...req(w)].filter(x=>x!='#irr').every(x=>s.has(x))};
 const doneV=(i,t)=>`<div class="done"><div class="bigstars">${i}</div><h2>${t}</h2></div>`;
 const SV={
@@ -753,7 +759,7 @@ trace:s=>s.done?`<div class="done"><div class="letter" style="font-size:120px">$
 silben:s=>`<div class="sylgrid">${s.list.map((x,i)=>`<button data-x="syl" data-i="${i}" class="${s.heard.includes(i)?'h':''}">${colSyl(x)}</button>`).join('')}</div><p class="count" style="text-align:center;margin-top:14px">${s.heard.length} von ${s.list.length} gelesen</p>`,
 woerter:s=>{if(s.i>=s.list.length)return `<div class="done"><div class="bigstars">👍</div><h2>Alle Wörter gelesen!</h2></div>`;const [w,p,sy]=s.list[s.i];
  return `${s.rev?'<p style="text-align:center;margin:0"><span class="rev">🔁 Wiederholung</span></p>':''}<p class="count" style="text-align:center">Wort ${s.i+1} von ${s.list.length}</p><div class="word" id="bw">${s.shown?bigWord(sy):staticWord(sy).replace(/<span class="s/g,'<span class="s sy')}</div><div class="pic ${s.shown?'':'hidden'}">${p}</div>
- ${s.shown?`<div class="row"><button class="btn ok" data-x="wgood">👍 Richtig gelesen</button><button class="btn" data-x="wagain">🔁 Nochmal üben</button></div>`:`<div class="row"><button class="btn" data-x="swing" data-s="${sy}" data-w="${w}">〰 Silben schwingen</button><button class="btn go" data-x="wshow">👀 Bild zeigen</button></div>`}`},
+ ${s.shown?`<div class="row"><button class="btn ok" data-x="wgood">👍 ${s.as===s.i?'Mit Hilfe gelesen':'Richtig gelesen'}</button><button class="btn" data-x="wagain">🔁 Nochmal üben</button></div>`:`<div class="row"><button class="btn" data-x="swing" data-s="${sy}" data-w="${w}">〰 Silben schwingen</button><button class="btn go" data-x="wshow">👀 Bild zeigen</button></div>`}`},
 bild:s=>{if(s.i>=s.rounds.length)return `<div class="done"><div class="bigstars">🎯</div><h2>Alle richtig gefunden!</h2></div>`;const r=s.rounds[s.i];
  return `<p class="count" style="text-align:center">${s.i+1} von ${s.rounds.length}</p><div class="word">${staticWord(r.a[2])}</div>${s.wrong.length?`<div class="row" style="margin-top:6px"><button class="btn" data-say="${r.a[0]}">🔊 Hilfe</button></div>`:''}
  <div class="opts3">${r.opts.map(o=>`<button data-x="bo" data-o="${o[0]}" class="${s.wrong.includes(o[0])?'no':''}" aria-label="${o[0]}">${o[1]}</button>`).join('')}</div>`},
@@ -820,7 +826,7 @@ const dfb=(t,w)=>{const T=t.toLowerCase(),W=w.toLowerCase();if(T==W)return w[0]!
  if(/([bd]|(?<!n)g)$/.test(W)&&T.slice(-1)!=W.slice(-1))return VERL[w]?`Das klingt richtig. Mach das Wort länger: zwei ${VERL[w]}. Jetzt hörst du das ${W.slice(-1)}.`:`Das klingt richtig. Am Ende schreiben wir hier ein ${W.slice(-1)}. Merk dir das Wort.`;
  if(/ie/.test(W)&&!/ie/.test(T))return `Das lange i schreiben wir hier mit ie: ${w}.`;if(/ß/.test(W))return `Nach dem langen Selbstlaut schreiben wir hier ß: ${w}.`;if(/ä/.test(W))return `Hier schreiben wir ä: ${w}.`;
  return 'Das klingt schon richtig! Schau genau, wie man es schreibt.'};
-const finishRun=R=>{if(R.kb){kbFinish(R);return}if(!R.tot){R.stars=0;R.empty=true;R.pass=true;R.fin=true;save();return}if(R.li<=-10){const acc=R.ok/R.tot;R.stars=acc>=.9?3:acc>=.7?2:1;R.pass=true;R.fin=true;const k=bookOf(R.li).join('.'),bl=st.blog=st.blog||{},o=bl[k];st.stars+=Math.max(0,R.stars-(o?o.s:0));bl[k]={s:Math.max(R.stars,o?o.s:0),acc:Math.round(acc*100),d:new Date().toLocaleDateString('de-DE'),n:(o?o.n:0)+1,sk:R.sk||null};save();return}if(R.li<0){const acc=R.ok/R.tot;R.stars=acc>=.9?3:acc>=.7?2:1;R.pass=true;R.fin=true;st.stars+=R.stars;(st.slog=st.slog||[]).push({acc:Math.round(acc*100),d:new Date().toLocaleDateString('de-DE'),sk:R.sk||null,n:R.tot,l:(st.school||[]).length});save();return}const acc=R.ok/R.tot;R.stars=acc>=.9?3:acc>=.7?2:1;R.pass=gate(R,LSX(R.li));R.fin=true;const nx=nextIdx();
+const finishRun=R=>{if(R.fin)return;if(R.kb){kbFinish(R);return}if(!R.tot){R.stars=0;R.empty=true;R.pass=true;R.fin=true;save();return}if(R.li<=-10){const acc=R.ok/R.tot;R.stars=acc>=.9?3:acc>=.7?2:1;R.pass=true;R.fin=true;const k=bookOf(R.li).join('.'),bl=st.blog=st.blog||{},o=bl[k];st.stars+=Math.max(0,R.stars-(o?o.s:0));bl[k]={s:Math.max(R.stars,o?o.s:0),acc:Math.round(acc*100),d:new Date().toLocaleDateString('de-DE'),n:(o?o.n:0)+1,sk:R.sk||null};save();return}if(R.li<0){const acc=R.ok/R.tot;R.stars=acc>=.9?3:acc>=.7?2:1;R.pass=true;R.fin=true;st.stars+=R.stars;(st.slog=st.slog||[]).push({acc:Math.round(acc*100),d:new Date().toLocaleDateString('de-DE'),sk:R.sk||null,n:R.tot,l:(st.school||[]).length});save();return}const acc=R.ok/R.tot;R.stars=acc>=.9?3:acc>=.7?2:1;R.pass=gate(R,LSX(R.li));R.fin=true;const nx=nextIdx();
  (st.log=st.log||{})[R.li]={acc:R.tot?Math.round(R.ok/R.tot*100):null,sk:R.sk||null,d:new Date().toLocaleDateString('de-DE'),pass:R.pass,n:(st.log?.[R.li]?.n||0)+1};const prev=st.path.done[R.li]||0;if(R.pass&&R.stars>prev){st.stars+=R.stars-prev;st.path.done[R.li]=R.stars}if(R.pass&&(R.li<=nx||st.unlock))st.path.cur=Math.max(st.path.cur,R.li+1);save()};
 /* school letters or rules changed: an unfinished lesson was built for the old settings, so it starts fresh */
 const staleLes=()=>{if(st.les&&!st.les.fin)st.les=null};
@@ -834,6 +840,7 @@ const X=(x,b,d)=>{const R=st.les,s=cur();
  if(x=='instr'){enterSpeak();return}
  if(x=='back'){R.si=Math.max(0,R.si-1);repairLes();render();enterSpeak();return}
  if(x=='repeat'){st.les=newRun(R.li);render();scrollTo({top:0});enterSpeak();return}
+ if(x=='next'&&s&&s.k=='lfask'){const f=lfS(),D=lvDay();lfPend().forEach(g=>{if(f.a!=g)f.later[g]=D})}
  if(x=='next'&&s.k=='trace'&&!s.done)return X('tfertig',b,d);
  if(x=='next'){if(!s.done)return;
   if(s.k=='urkunde'){goHome();return}
@@ -841,15 +848,17 @@ const X=(x,b,d)=>{const R=st.les,s=cur();
   else{R.si++;if(R.kb)kbResolve(R);if(R.steps[R.si].k=='fertig')finishRun(R)}
   save();render();scrollTo({top:0});enterSpeak();return}
  const step=()=>{save();render()};
- if(x=='hear'){s.done=true;mark('seen',s.g);if(R.li<0){st.schoolSeen=st.schoolSeen||[];if(!st.schoolSeen.includes(s.g.toLowerCase()))st.schoolSeen.push(s.g.toLowerCase())}step();say(d.say);return}
+ if(x=='lftap'){if(s.k!='lffind'||s.done)return;const t=s.tiles[+d.i];if(!t||t.f)return;if(t.t){t.f=1;if(s.tiles.every(z=>!z.t||z.f)){s.done=true;tally(!s.miss)}}else{s.miss=(s.miss||0)+1;t.w=1;setTimeout(()=>{t.w=0;if(cur()===s)render()},600)}step();return}
+ if(x=='lfsaid'){if(s.k!='lfsay')return;s.done=true;step();return}
+ if(x=='hear'){s.done=true;mark('seen',s.g);step();say(d.say);return}
  if(x=='an'){const r=s.rounds[s.i];if(s.done||s.i>=s.rounds.length)return;if(d.o==r.a[0]){tally(!s.wrong.length);s.wrong=[];s.i++;s.msg=praise();if(s.i>=s.rounds.length){s.done=true;s.i=s.rounds.length-1}step();say(r.a[0]+'! '+s.msg)}else{if(!s.wrong.includes(d.o))s.wrong.push(d.o);s.msg='';step();sayQ([d.o,'Hör noch mal: '+s.an[0]])}return}
  if(x=='clear'){trReset();render();return}
- if(x=='tfertig'){if(s.k!='trace'||s.done||!trIs(s)||!TR.ready)return;trReset();TR.s=null;s.i++;if(s.i>=s.items.length)s.done=true;step();return}
+ if(x=='tfertig'){if(s.k!='trace'||s.done||!trIs(s)||!TR.ready)return;trReset();TR.s=null;s.i++;if(s.i>=s.items.length){s.done=true;const g=String(s.items[0]).toLowerCase();if(R.li!=-5&&(st.school||[]).includes(g)&&(R.li<0||LS[R.li]&&LS[R.li].k=='let'))lfIntro(g)}step();return}
  if(x=='skip'){if(s.k=='trace')trReset();s.done=true;step();return}
  if(x=='syl'){const i=+d.i;if(!s.heard.includes(i)){s.heard.push(i);const c=st.sylc=st.sylc||{};c[s.list[i]]=(c[s.list[i]]||0)+1}if(s.heard.length==s.list.length)s.done=true;step();say(s.list[i].toLowerCase());return}
- if(x=='swing'){swing(d.s,d.w);return}
+ if(x=='swing'){if(s.k=='woerter'&&!s.shown)s.as=s.i;swing(d.s,d.w);return}
  if(x=='wshow'){const w=s.list[s.i][0];s.shown=true;mark('read',w);step();say(w);return}
- if(x=='wgood'||x=='wagain'){if(!s.list[s.i])return;const w=s.list[s.i][0];if(x=='wgood'){st.mast[w]=(st.mast[w]||0)+1;srsGood(w)}else{st.mast[w]=0;srsBad(w)}tally(x=='wgood');s.i++;s.shown=false;if(s.i>=s.list.length)s.done=true;step();return}
+ if(x=='wgood'||x=='wagain'){if(!s.list[s.i])return;const w=s.list[s.i][0];if(x=='wgood'){if(s.as!==s.i){st.mast[w]=(st.mast[w]||0)+1;srsGood(w)}else (s.help=s.help||[]).push(w)}else{st.mast[w]=0;srsBad(w)}tally(x=='wgood');s.i++;s.shown=false;if(s.i>=s.list.length)s.done=true;step();return}
  if(x=='bo'){const r=s.rounds[s.i];if(!r||s.done)return;if(d.o==r.a[0]){tally(!s.wrong.length);s.wrong=[];s.i++;if(s.i>=s.rounds.length)s.done=true;step();say(praise())}else{if(!s.wrong.includes(d.o))s.wrong.push(d.o);if(s.wrong.length==1)srsBad(r.a[0]);step();say('Lies noch einmal genau.')}return}
  if(x=='tile'||x=='ptile'){const o=s.list[s.i];if(!o)return;const tg=x=='tile'?o.target:o.words,t=o.tiles[+d.i];if(s.used.length>=tg.length||s.used.includes(+d.i))return;
   if(t.x.toLowerCase()==tg[s.used.length].toLowerCase()){s.used.push(+d.i);s.mnow=0;s.hint=false;if(x=='ptile'||s.syl)say(t.x.replace(/[.,!?]/g,''));
@@ -1005,7 +1014,7 @@ addEventListener('resize',()=>{clearTimeout(TR.rz);TR.rz=setTimeout(()=>{const c
 const views={
 eltern(){const done=Object.keys(st.path.done).length,sure=BANK.filter(w=>(st.mast[w[0]]||0)>=2).length,lg=Object.entries(st.log||{}).sort((a,b)=>a[0]-b[0]),chk=lg.filter(([i])=>LS[i].k=='check'||LS[i].k=='final');
  const tile=(v,l)=>`<div class="kpi"><b>${v}</b><span>${l}</span></div>`;
- return `<h2>Eltern-Übersicht</h2><p class="hint">Progress for adults. Progress is stored only in this browser; no account, no analytics. Read-aloud uses the device's speech engine – On-device German voices are preferred automatically; an online (cloud) voice is used only if the device has none – <b>or if you picked one yourself in the settings, which is kept</b>. Tick “Only on-device voices” to forbid online voices completely. Current voice: ${voice?esc(voice.name)+(voice.localService?' (on this device)':' (online)'):'none'}.</p>${STORE||window.claude?.hot?'':'<p class="warn">This browser cannot save progress. Use the backup below.</p>'}
+ return `<h2>Eltern-Übersicht</h2>${lfParent()}<p class="hint">Progress for adults. Progress is stored only in this browser; no account, no analytics. Read-aloud uses the device's speech engine – On-device German voices are preferred automatically; an online (cloud) voice is used only if the device has none – <b>or if you picked one yourself in the settings, which is kept</b>. Tick “Only on-device voices” to forbid online voices completely. Current voice: ${voice?esc(voice.name)+(voice.localService?' (on this device)':' (online)'):'none'}.</p>${STORE||window.claude?.hot?'':'<p class="warn">This browser cannot save progress. Use the backup below.</p>'}
  <div class="kpis">${tile(`${done} / ${LS.length}`,'lessons done')}${tile((st.slog||[]).length,'school sessions')}${tile(Math.round(st.mins||0)+' min','practised')}${tile(st.seen.length+' / '+L.length,'sounds met')}${tile(sure,'words he marked “read” twice (self-check – confirm with the reading check)')}${tile(st.prac.length,'words in practice box')}</div>
  <h3>🔗 Laute verbinden (sound blending)</h3><p class="lvadv">${esc(lvAdvice())}</p><p><button class="btn go" data-lv="parent">Open blending progress, settings and audio check</button></p>
  <h3>Checkpoints</h3>${chk.length?chk.map(([i,v])=>`<p><b>${LS[i].n}</b>: ${v.acc??'–'}% first try ${v.pass?'✅ passed':'↻ needs repeat'} <span class="hint">(${v.d}, attempts: ${v.n})</span></p>`).join(''):'<p class="hint">No checkpoint yet. The first one comes after lesson 6.</p>'}
@@ -1017,7 +1026,7 @@ eltern(){const done=Object.keys(st.path.done).length,sure=BANK.filter(w=>(st.mas
  <h3>Real reading check (with you, away from the stars)</h3><p class="hint">Stars and certificates show practice, not proof. Every few weeks, check these yourself – ideally agree the targets with his teacher. Tick with today’s date.</p>
  <div class="chk">${PC.map(([k,t])=>`<label><input type="checkbox" data-pc="${k}" ${st.pchk?.[k]?'checked':''}><span>${t}${st.pchk?.[k]?` <small class="hint">(${st.pchk[k]})</small>`:''}</span></label>`).join('')}</div>
  <div class="row" style="justify-content:flex-start">${(st.school||[]).length?`<button class="btn" data-x2="unseen" data-m="school">📄 Unseen text – only current school letters</button><button class="btn" data-x2="unseen" data-m="all">📄 Unseen text – all letters learned so far</button>`:`<button class="btn" data-x2="unseen">📄 New unseen text for him to read aloud</button>`}</div>${UNS?UNS.empty?'<p class="hint">Not enough new text with the letters he has had yet – come back after the next letters.</p>':`<p class="hint" style="margin:0">${UNS.m=='school'?'(Only school letters.) ':UNS.m=='all'?'(All letters learned so far.) ':''}${UNS.story?'A short story he has never seen in the app:':'Separate sentences (no unseen story fits his letters yet):'}</p><div class="unseen">${UNS.w.map(esc).join(' · ')}${UNS.w.length?'<br>':''}${UNS.s.map(esc).join(' ')}</div><p class="hint">Only uses letters he has had. No syllable colours, no pictures. Listen without helping; then ask him to tell you what it said.</p>`:''}
- <h3>Backup</h3><p class="hint">Progress lives in this browser only. Save a file now and then (e.g. before clearing the browser or switching tablets).</p><div class="row" style="justify-content:flex-start"><button class="btn" data-x2="exp">⬇️ Save progress file</button>${BAK()?`<button class="btn" data-x2="restbak" title="Copy made automatically when this version first opened">↩️ Progress from before the update (${BAK().d.slice(0,10)})</button>`:''}<label class="btn" style="display:inline-grid;place-items:center;cursor:pointer">⬆️ Load progress file<input type="file" id="imp" accept=".json,application/json" hidden></label></div><p class="hint" id="impmsg"></p>
+ ${eltBackup()}
  <h3>How to read this</h3><p>Checkpoints need 70% first-try overall and 60% in each skill. The final needs 80% overall, 60% in each skill, at least 4 of 5 picture–word matches, 2 of 3 dictation words, 3 of 4 story questions and 75% across all understanding tasks together (true/false, story questions, sentence order). These are practice targets, not a diagnostic test. The Lese-Profi certificate additionally needs all five items of the real reading check above ticked. Under 70% first-try in a lesson: repeat it before going on. The same letters failing in several lessons, or b/d and p/q mix-ups after several weeks: talk to his teacher.</p>
  <div class="row" style="justify-content:flex-start"><a class="btn go" href="#start" style="text-decoration:none">← Back to the map</a></div>`},
 lektion(){const R=st.les;if(!R)return views.start();const s=R.steps[R.si],last=s.k=='fertig';
@@ -1028,19 +1037,20 @@ lektion(){const R=st.les;if(!R)return views.start();const s=R.steps[R.si],last=s
  <div class="nextbar">${R.si>0&&!last&&s.k!='urkunde'?'<button class="btn" data-x="back" aria-label="Zurück">←</button>':''}<button class="nextbtn" id="lnext" data-x="next" ${s.done||s.k=='trace'&&trIs(s)&&TR.ready?'':'disabled'}>${lbl}</button></div>`},
 start(){const n=nextIdx(),all=n>=LS.length,sc=st.school||[],has=sc.length>0,a1=LS.findIndex(l=>l.k=='long'),a2=LS.findIndex(l=>l.k=='story');
  const G=[['Laute und Buchstaben',0,a1],['Lesen',a1,a2],['Geschichten',a2,LS.length-1],['Abschluss',LS.length-1,LS.length]];
- const pathOk=!all&&allowed(n),schoolFirst=has&&!pathOk,prog=st.les&&!st.les.fin&&st.les.si>0,progS=prog&&st.les.li==-1,progB=prog&&st.les.li<=-10,progP=prog&&st.les.li==n;
+ const pathOk=!all&&allowed(n)&&!(st.schoolSync&&has&&LS[n].k=='let'),schoolFirst=has&&!pathOk,prog=st.les&&!st.les.fin&&st.les.si>0,progS=prog&&st.les.li==-1,progB=prog&&st.les.li<=-10,progP=prog&&st.les.li==n;
  const schoolBtn=(main)=>`<button class="${main?'nextbtn':'btn go'}" data-x="go" data-li="-1">🏫 ${progS?'Weiter üben':'Mit Schulbuchstaben üben'}</button>`;
  let hero;
  if(progB)hero=`<div><p class="hint" style="margin:0">Schritt ${st.les.si+1} von ${st.les.steps.length}</p><h2 style="margin:0">${esc(LSX(st.les.li).n)}</h2></div><button class="nextbtn" data-x="go" data-li="${st.les.li}">📚 Weiter lesen</button>`;
  else if(all)hero=`<div><h2>Du hast alles geschafft! 🏆</h2><p class="hint" style="margin:0">Lies weiter in den Geschichten oder spiel im Quiz.</p></div><button class="nextbtn" data-x="go" data-li="${LS.length-1}" data-cert="1">🏆 Urkunde</button>`;
  else if(schoolFirst)hero=`<div><p class="hint" style="margin:0">${progS?`Schritt ${st.les.si+1} von ${st.les.steps.length}`:'Heute üben'}</p><h2 style="margin:0">Wörter und Sätze mit deinen Schulbuchstaben</h2></div>${schoolBtn(true)}`;
  else hero=`<div><p class="hint" style="margin:0">${progP?`Schritt ${st.les.si+1} von ${st.les.steps.length}`:`Lektion ${n+1} von ${LS.length}`}</p><h2 style="margin:0">${LS[n].k=='let'?'Neue Laute: ':''}${LS[n].k=='let'?LS[n].g.filter(g=>!sc.includes(g.toLowerCase())).join(' '):LS[n].n}</h2></div><button class="nextbtn" data-x="go" data-li="${n}">▶ ${progP?'Weiter':'Los geht’s'}</button>`;
- const schoolCard=has?`<div class="school"><div><b>🏫 Aus der Schule (${sc.length})</b><div class="chipsmall">${sc.map(g=>`<span>${cap(g)}</span>`).join('')}</div></div><div class="row" style="margin:0">${schoolFirst?'':schoolBtn(false)}<a class="btn" href="#schule" style="text-decoration:none">✏️ Buchstaben ändern</a></div></div>`
+ const lfst=lfS(),schoolCard=has?`<div class="school"><div><b>🏫 Aus der Schule (${sc.length})</b><div class="chipsmall">${sc.map(g=>`<button class="lfchip" data-lf="go" data-g="${g}" title="${cap(g)} üben">${cap(g)}${lfst.done[g]?(lfst.a==g?' ▶':''):' 🆕'}</button>`).join('')}</div><p class="hint" style="margin:4px 0 0">Tippe einen Buchstaben, um ihn einzeln zu üben.</p></div><div class="row" style="margin:0">${schoolFirst?'':schoolBtn(false)}<a class="btn" href="#schule" style="text-decoration:none">✏️ Buchstaben ändern</a></div></div>`
   :`<div class="school"><div><b>🏫 Lernt er schon Buchstaben in der Schule?</b><p class="hint" style="margin:0">Dann tippe sie an – der Lernweg übt Wörter und Sätze genau mit diesen Buchstaben.</p></div><a class="btn go" href="#schule" style="text-decoration:none">Buchstaben auswählen</a></div>`;
- return `${lvHome()}<div class="hero">${hero}</div>${schoolCard}
+ return `${lvHome()}${has?lfCard(false):''}<div class="hero">${hero}</div>${schoolCard}
  ${st.prac.length>=3?`<p class="hint" style="margin-top:12px">Tipp: In der <button class="linkb" data-go="woerter:p">Übungskiste</button> warten ${st.prac.length} Wörter.</p>`:''}
  ${G.map(([t,a,b])=>`<h3>${t}</h3><div class="stones">${LS.slice(a,b).map((l,k)=>{const i=a+k,dn=st.path.done[i],cv=covered(i),wait=!allowed(i)&&!cv&&!dn,lock=locked(i);
- return `<button class="stone ${i==n&&pathOk?'cur':dn||cv?'dn':''}" data-x="go" data-li="${i}" ${lock?'disabled aria-label="gesperrt"':''}><span class="nr">${cv?'🏫':lock?(wait?'⏳':'🔒'):l.k=='check'?'✓':i+1}</span><span class="nm">${l.n}</span><span class="stz">${cv?'Schule ✓':dn?'⭐'.repeat(dn):wait?'kommt noch':i==n&&pathOk?'▶ jetzt':''}</span></button>`}).join('')}</div>`).join('')}
+ const run=st.les&&!st.les.fin&&st.les.li==i&&st.les.si>0,mis=lock?missing(i):[],why=lock?(mis.length?'braucht '+mis.join(', '):'nach Lektion '+(nextIdx()+1)):'',lab=run?'Weiter üben':dn?'Geschafft '+'⭐'.repeat(dn):cv?'Schule ✓ · Wiederholen':lock?'Kommt später':i==n&&pathOk||l.k=='let'&&allowed(i)&&st.schoolSync&&has?'▶ Jetzt lernen':'';
+ return `<button class="stone ${i==n&&pathOk?'cur':dn||cv?'dn':''}" data-x="go" data-li="${i}" ${lock?`disabled aria-label="Kommt später: ${why}"`:''} title="${esc(lock?'Kommt später – '+why:lab)}"><span class="nr">${cv?'🏫':lock?(wait?'⏳':'🔒'):l.k=='check'?'✓':i+1}</span><span class="nm">${l.n}</span><span class="stz">${lab}${why?`<small style="display:block">${esc(why)}</small>`:''}</span></button>`}).join('')}</div>`).join('')}
  <h3>Freies Üben</h3><div class="free"><a href="#eltern">📊 Eltern-Übersicht</a>${[['buecher','📚 Meine Bücher'],['buchstaben','Buchstaben'],['silben','Silben'],['woerter','Wörter'],['saetze','Sätze'],['geschichten','Geschichten'],['quiz','Quiz']].map(([h,n])=>`<a href="#${h}">${n}</a>`).join('')}${st.prac.length?`<button data-go="woerter:p">Übungskiste (${st.prac.length})</button>`:''}</div>`},
 schule(){const sc=st.school||[];return `<h2>Buchstaben aus der Schule</h2><p class="hint">Tippe alle Buchstaben an, die er in der Schule schon gelernt hat. Kommt ein neuer dazu, tippe ihn hier an – die nächste Übung nimmt ihn gleich mit.</p>
  ${LG.map(([g,ls])=>`<h3>${g}</h3><div class="grid" style="margin-top:0">${ls.map(x=>`<button data-sch="${x.toLowerCase()}" aria-pressed="${sc.includes(x.toLowerCase())}">${x}</button>`).join('')}</div>`).join('')}
@@ -1107,9 +1117,11 @@ quiz(){if(!st.q||st.q.t!=st.qt||st.q.sk!==SXK()||(st.q.pool&&st.q.pool!=st.ql))n
  return h+msg}
 };
 
+const viewErr=e=>`${st.tab=='eltern'?'<h2>Eltern-Übersicht</h2>':''}<div class="warn" role="alert"><p><b>⚠️ Diese Seite konnte nicht vollständig angezeigt werden.</b> ${st.tab=='eltern'?'Sicherung speichern und laden geht weiterhin:':'In der <a href="#eltern">Eltern-Übersicht</a> kann eine Sicherung gespeichert oder geladen werden.'}</p><p class="hint">${esc(String(e&&e.message||e).slice(0,120))}</p></div>${st.tab=='eltern'?eltBackup():''}`;
+const safeRender=()=>{try{render()}catch(e){console.error(e)}};
 const render=()=>{document.body.classList.toggle('help',st.help);document.body.classList.toggle('kbstyle',kbOn()&&kbB().style!='alt');$('help').setAttribute('aria-pressed',st.help);$('help').querySelector('i').textContent=st.help?'an':'aus';
  const inL=st.tab=='lektion';$('tabs').hidden=inL;document.querySelector('.parent').hidden=inL;
- stage.innerHTML=views[st.tab]();noteSeen();lvAfterRender();if(inL&&cur()?.k=='trace')setupTrace();else trOff();if(inL&&cur()?.k=='schleif'&&cur().ph==1)setTimeout(()=>document.querySelector('.blend')?.classList.add('j'),60);$('starCount').textContent=st.stars;document.querySelectorAll('#tabs a').forEach(a=>a.toggleAttribute('aria-current',a.hash=='#'+st.tab))};
+ let VH;try{VH=views[st.tab]()}catch(e){console.error(e);VH=viewErr(e)}stage.innerHTML=VH;noteSeen();lvAfterRender();if(inL&&cur()?.k=='trace')setupTrace();else trOff();if(inL&&cur()?.k=='schleif'&&cur().ph==1)setTimeout(()=>document.querySelector('.blend')?.classList.add('j'),60);$('starCount').textContent=st.stars;document.querySelectorAll('#tabs a').forEach(a=>a.toggleAttribute('aria-current',a.hash=='#'+st.tab))};
 const route=()=>{let h=location.hash.slice(1)||'start';if(h=='lektion'&&!st.les)h='start';if(T.includes(h)&&h!=st.tab){st.tab=h;render();scrollTo({top:0})}};
 addEventListener('hashchange',route);
 $('help').addEventListener('click',()=>{st.help=!st.help;save();render()});
@@ -1117,7 +1129,7 @@ const win=(q,m)=>{q.done=true;q.msg=m;render()};
 
 stage.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset,q=st.q;
  if(d.x){X(d.x,b,d);return}
- if(d.sch){UNS=null;const sc=st.school=st.school||[],k=sc.indexOf(d.sch);if(k<0)sc.push(d.sch);else sc.splice(k,1);staleLes();resetFree();save();render();return}
+ if(d.sch){UNS=null;const sc=st.school=st.school||[],k=sc.indexOf(d.sch);if(k<0){sc.push(d.sch);const f=lfS();if(!f.done[d.sch]&&!f.q.includes(d.sch))f.q.push(d.sch)}else sc.splice(k,1);lfS();st.schoolEver=1;staleLes();resetFree();save();render();return}
  if(d.strict){st.strict=st.strict===false;resetFree();save();render();return}
  if(d.schsync){st.schoolSync=!st.schoolSync;staleLes();save();render();return}
  if(d.patsync){st.patSync=st.patSync===false;staleLes();save();render();return}
@@ -1128,8 +1140,8 @@ stage.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)retu
  if(d.wl){st.wl=d.wl=='p'||d.wl=='m'?d.wl:+d.wl;st.wi=0;st.shown=false;render();return}
  if(d.wi){st.wi=+d.wi;st.shown=false;render();return}
  if(d.go){const [t,l]=d.go.split(':');if(t=='woerter'&&l){st.wl=l=='p'?'p':+l;st.wi=0;st.shown=false}if(t=='saetze'&&l){st.sl=+l;st.si=0}location.hash=t;if(st.tab==t)render();return}
- if(d.act=='swing'){swing(d.s,d.w);return}
- if(d.act=='good'||d.act=='again'){const lv=wlist(),w=lv[st.wi]?.[0];if(!w)return;if(d.act=='good'){st.mast[w]=(st.mast[w]||0)+1;srsGood(w)}else{st.mast[w]=0;srsBad(w)}save();const n=wlist();if(st.wl=='p'&&!n.length){st.wl=1;st.wi=0}else if(st.wl=='p'&&!n.some(x=>x[0]==w)){st.wi=st.wi%n.length}else st.wi=(st.wi+1)%n.length;st.shown=false;render();return}
+ if(d.act=='swing'){if(!st.shown)st.was=st.wi;swing(d.s,d.w);return}
+ if(d.act=='good'||d.act=='again'){const lv=wlist(),w=lv[st.wi]?.[0];if(!w)return;if(d.act=='good'){if(st.was!==st.wi){st.mast[w]=(st.mast[w]||0)+1;srsGood(w)}st.was=null}else{st.mast[w]=0;srsBad(w)}save();const n=wlist();if(st.wl=='p'&&!n.length){st.wl=1;st.wi=0}else if(st.wl=='p'&&!n.some(x=>x[0]==w)){st.wi=st.wi%n.length}else st.wi=(st.wi+1)%n.length;st.shown=false;render();return}
  if(d.act=='wprev'){const n=wlist().length;st.wi=(st.wi+n-1)%n;st.shown=false;render();return}
  if(d.act=='wshow'){const lv=wlist();st.shown=true;mark('read',lv[st.wi][0]);render();say(lv[st.wi][0]);return}
  if(d.sl){st.sl=d.sl=='m'?'m':+d.sl;st.si=0;st.sshown=false;render();return}
@@ -1147,7 +1159,7 @@ stage.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)retu
  if(d.yn&&!q.done){const ok=QY(q)[2]==+d.yn;if(ok){if(q.wrongYN==null)star();const m=praise();win(q,m+(QY(q)[2]?' Das stimmt.':' Das stimmt nicht.'));say(m)}else{q.wrongYN=+d.yn;render();$('msg').textContent='Schau noch mal genau hin!';say('Schau noch mal')}return}
  if(d.say){document.querySelectorAll('.sy.on').forEach(x=>x.classList.remove('on'));if(b.classList.contains('sy'))b.classList.add('on');say(d.say)}
 });
-let used=0,lastAct=0;addEventListener('pointerdown',()=>lastAct=Date.now(),true);setInterval(()=>{if(document.visibilityState=='visible'&&Date.now()-lastAct<120000){st.mins=(st.mins||0)+.5;save()}if(document.visibilityState=='visible'&&$('pause').hidden){used+=30;if(used>=900){$('pause').hidden=false;say('Super gelesen! Zeit für eine Pause.')}}},30000);
+let used=0,lastAct=0;addEventListener('pointerdown',()=>lastAct=Date.now(),true);setInterval(()=>{if(document.visibilityState=='visible'&&Date.now()-lastAct<120000){st.mins=(st.mins||0)+.5;const r=st.tab=='lektion'&&st.les&&!st.les.fin?st.les:st.tab=='verbinden'&&st.lvs&&!st.lvs.fin?st.lvs:null;if(r)r.am=(r.am||0)+30000;save()}if(document.visibilityState=='visible'&&$('pause').hidden){used+=30;if(used>=900){$('pause').hidden=false;say('Super gelesen! Zeit für eine Pause.')}}},30000);
 $('resume').addEventListener('click',()=>{used=0;$('pause').hidden=true});
 const PC=[['w90','Reads at least 9 of 10 familiar words without pictures or syllable colours'],['new','Reads several unseen (but decodable) words correctly'],['comp','Understands a short unfamiliar text: retells it and answers most questions'],['write','Writes 3 dictated words and one simple sentence on paper'],['again','Manages all of the above again a few days later']];
 /* ---------- book companion: his own reading books. Only page numbers, word lists and our own questions – no book text or pictures. ---------- */
@@ -1195,15 +1207,70 @@ const noteSeen=()=>{try{if(st.tab=='eltern'||st.tab=='schule')return;const t=new
 const RES=['Leon malt alte Tannen. Mia malt mit. Toll!','Nora rennt mit Anton. Anton tritt. Tor!','Mama malt. Mila malt mit. Mila malt Tante Lotte. Tante Lotte lernt malen.','Rita malt Mama. Mama malt Rita. Oma malt alle.','Toni malt Oma. Oma malt Toni. Mama lernt.','Sami isst Melone. Lisa isst Tomaten. Alle essen.','Oma malt. Tim ist da. Tim malt mit. Oma lacht. Tim lacht.','Mia ist am Tor. Tim rennt los. Tor! Mia ruft: Toll!','Lea hat ein Eis. Das Eis ist rosa. Es tropft auf den Schuh. Lea lacht.','Opa holt Brot. Er hat Hunger. Er isst das Brot mit Butter.','Im Garten ist ein Igel. Er sucht Futter. Ben gibt ihm Wasser.','Nina malt eine Sonne. Die Sonne ist gelb. Dann malt sie ein Haus.','Ein Hund rennt im Park. Er findet einen Stock. Er bringt ihn zu Paul.','Es ist kalt. Mila zieht eine Mütze an. Draußen liegt Schnee. Sie baut einen Schneemann.'];
 const known=m=>{if(m=='school')return new Set(st.school||[]);const c=Math.min(st.path.cur,LS.length);return c?learned(LS[c-1].u):new Set(st.school||[])};
 const BAK=()=>{try{const r=localStorage.getItem('lesenV2_bak'),d=JSON.parse(localStorage.getItem('lesenV2_bakd')||'null');return r&&d&&d.d?d:null}catch(e){return null}};
-const X2=(a,m)=>{if(a=='restbak'){const b=localStorage.getItem('lesenV2_bak');if(!b||!confirm('Go back to the progress saved just before the last app update? Progress made since then is replaced.'))return;try{localStorage.setItem('lesenV2',b);location.reload()}catch(e){}return}
+const X2=(a,m)=>{if(a=='restimp'){const b=localStorage.getItem('lesenV2_preimp');if(!b||!confirm('Den Stand von vor dem letzten Laden einer Sicherung zurückholen?'))return;try{localStorage.setItem('lesenV2',b);location.reload()}catch(e){}return}
+ if(a=='restbak'){const b=localStorage.getItem('lesenV2_bak');if(!b||!confirm('Go back to the progress saved just before the last app update? Progress made since then is replaced.'))return;try{localStorage.setItem('lesenV2',b);location.reload()}catch(e){}return}
 if(a=='unseen'){const k=known(m),u=st.useen=st.useen||[],seen=new Set([...u,...(st.seenS||[])]);const story=RES.find(t=>!u.includes(t)&&!t.split(/(?<=[.!?])\s+/).some(x=>seen.has(plain(x)))&&t.split(/\s+/).every(x=>okW(x.replace(/[^\p{L}]/gu,''),k)));const s=story?[story]:pick(GEN.map(x=>plain(x.t)).filter(t=>okW(t,k)&&!seen.has(t)),4);const ex=new Set([...(st.expo||[]),...st.read,...Object.keys(st.mast||{}),...u]),fr=pick(ASWOK.filter(w=>okW(w,k)&&!ex.has(w)),3);const w=fr.concat(pick(BANK.filter(w=>okW(w[0],k)&&!ex.has(w[0])),3-fr.length).map(w=>w[0]));UNS={w,s,m,story:!!story,empty:!w.length&&!s.length};u.push(...s,...w);if(story)u.push(...story.split(/(?<=[.!?])\s+/).map(plain),...story.split(/\s+/).map(x=>x.replace(/[^\p{L}]/gu,'')).filter(Boolean));save();render();return}
  if(a=='exp'){const fn='lesen-lernen-'+new Date().toISOString().slice(0,10)+'.json',data=JSON.stringify(snap()),m=$('impmsg');if(window.claude?.use){window.claude.use('downloads').then(dl=>{if(!dl)throw 0;return dl.save({filename:fn,data})}).then(()=>{m.textContent='Saved.'}).catch(()=>{m.textContent='Saving was cancelled or is not available here.'});return}try{const b=new Blob([JSON.stringify(snap())],{type:'application/json'}),u=URL.createObjectURL(b),l=document.createElement('a');l.href=u;l.download='lesen-lernen-'+new Date().toISOString().slice(0,10)+'.json';document.body.append(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),2000)}catch(e){}}};
 stage.addEventListener('change',e=>{const t=e.target;if(t.dataset?.pc){st.pchk=st.pchk||{};if(t.checked)st.pchk[t.dataset.pc]=new Date().toLocaleDateString('de-DE');else delete st.pchk[t.dataset.pc];save();render();return}
- if(t.id=='imp'&&t.files?.[0]){t.files[0].text().then(x=>{const o=JSON.parse(x);if(!o||typeof o!='object'||!o.path)throw 0;KEYS.forEach(k=>{st[k]=k in o?o[k]:(k in DEF?JSON.parse(JSON.stringify(DEF[k])):undefined)});st.app=APPV;UNS=null;resetFree();st.lsn=o.lsn;st.v=o.v;st.cv=o.cv;migrate();save();syncCtl();render();$('impmsg').textContent='Progress loaded.'}).catch(()=>{$('impmsg').textContent='This file could not be read.'})}});
+ if(t.id=='imp'&&t.files?.[0]){const f=t.files[0];t.value='';f.text().then(x=>impLoad(x),()=>{IMPMSG='Diese Datei konnte nicht gelesen werden. Der bisherige Fortschritt ist unverändert.';const e=$('impmsg');if(e)e.textContent=IMPMSG})}});
+/* backup import: the file is checked and migrated as a separate candidate; the current profile is replaced only when the
+   candidate is a real progress file, and only after a copy of the current profile was kept. On any failure nothing changes. */
+const impCheck=o=>{if(!o||typeof o!='object'||Array.isArray(o))return 'Das ist keine Lesen-lernen-Sicherung.';
+ const p=o.path;if(!p||typeof p!='object'||!p.done||typeof p.done!='object'||Array.isArray(p.done)||!isFinite(+p.cur))return 'In der Datei fehlt der Lernweg – sie ist unvollständig.';
+ if(!('stars' in o)||!isFinite(+o.stars)||+o.stars<0)return 'In der Datei fehlen die Sterne – sie ist unvollständig.';
+ for(const k of ['seen','read','school','schoolSeen','prac','slog','schoolPat'])if(k in o&&o[k]!=null&&!Array.isArray(o[k]))return 'Die Datei ist beschädigt ('+k+').';
+ for(const k of ['mast','srs','log','lvb','kb','ans'])if(k in o&&o[k]!=null&&(typeof o[k]!='object'||Array.isArray(o[k])))return 'Die Datei ist beschädigt ('+k+').';
+ return ''};
+/* evidence entry check: every field the planner and the reports read must be present and of the right type.
+   Fields that older versions did not write yet (tr, dr, ch, ss) may be missing – lvE fills them. Returns '' or the problem. */
+const eltBackup=()=>`<h3>Backup</h3><p class="hint">Progress lives in this browser only. Save a file now and then (e.g. before clearing the browser or switching tablets).</p><div class="row" style="justify-content:flex-start"><button class="btn" data-x2="exp">⬇️ Save progress file</button>${BAK()?`<button class="btn" data-x2="restbak" title="Copy made automatically when this version first opened">↩️ Progress from before the update (${BAK().d.slice(0,10)})</button>`:''}${(()=>{try{return localStorage.getItem('lesenV2_preimp')}catch(e){return null}})()?`<button class="btn" data-x2="restimp">↩️ Stand vor dem letzten Laden</button>`:''}<label class="btn" style="display:inline-grid;place-items:center;cursor:pointer">⬆️ Load progress file<input type="file" id="imp" accept=".json,application/json" hidden></label></div><p class="hint" id="impmsg" role="status">${esc(IMPMSG||'')}</p>`;
+const impNum=v=>typeof v=='number'&&isFinite(v),impPair=v=>Array.isArray(v)&&v.length==2&&v.every(impNum),impObj=v=>!!v&&typeof v=='object'&&!Array.isArray(v);
+const lvItBad=e=>{if(!impObj(e))return 'kein gültiger Eintrag';for(const f of ['g','i','r','o','f'])if(!impPair(e[f]))return 'Angabe '+f+' fehlt';for(const f of ['d','x','due'])if(!impNum(e[f]))return 'Angabe '+f+' fehlt';for(const f of ['dy','od','h'])if(!Array.isArray(e[f]))return 'Angabe '+f+' fehlt';
+ if(!e.h.every(h=>Array.isArray(h)&&typeof h[0]=='string'&&typeof h[1]=='string'&&h[1].length>0))return 'Verlauf beschädigt';if(typeof e.n!='string')return 'Bezeichnung fehlt';
+ for(const f of ['tr','dr','ch'])if(e[f]!=null&&!impNum(e[f]))return 'Angabe '+f+' beschädigt';if(e.ss!=null&&!Array.isArray(e.ss))return 'Angabe ss beschädigt';return ''};
+const IMPT={lvb:[['it','o'],['cfg','o'],['ml','o'],['ld','o'],['unf','o'],['ev','o'],['syn','o'],['rok','o'],['conf','o'],['tts','o'],['ses','a'],['bk','o']],
+ kb:[['pages','o'],['hist','a'],['obs','a'],['sight','a'],['gseen','a'],['today','o'],['cur','o'],['tn','o'],['lf','o'],['ah','o'],['swr','o']],
+ lf:[['q','a'],['done','o'],['later','o'],['est','o'],['rc','o']]};
+const impTyp=(v,t)=>v==null||(t=='o'?impObj(v):Array.isArray(v));
+const IMPN={lvb:'Lesedaten',kb:'Karibu-Daten',lf:'Buchstaben-Einführung'};
+const impDeep=o=>{for(const g in IMPT){const v=o[g];if(v==null)continue;if(!impObj(v))return 'Die '+IMPN[g]+' in der Datei sind beschädigt.';for(const [k,t] of IMPT[g])if(!impTyp(v[k],t))return 'Die '+IMPN[g]+' in der Datei sind beschädigt ('+k+').'}
+ const bad=[];if(o.lvb&&o.lvb.it)for(const [k,e] of Object.entries(o.lvb.it)){const w=lvItBad(e);if(w)bad.push((impObj(e)&&typeof e.n=='string'?e.n:k)+': '+w)}
+ if(bad.length)return 'Die Lesedaten in der Datei sind beschädigt ('+bad.slice(0,3).join('; ')+(bad.length>3?'; …':'')+').';
+ if(o.kb&&o.kb.ah&&o.kb.ah.log!=null&&!Array.isArray(o.kb.ah.log))return 'Die Arbeitsheft-Daten in der Datei sind beschädigt.';
+ if(o.kb&&o.kb.today&&!isFinite(+o.kb.today.p))return 'Die Karibu-Daten in der Datei sind beschädigt (today).';
+ if(o.srs!=null){if(!impObj(o.srs))return 'Die Wiederholungsdaten in der Datei sind beschädigt.';for(const [w,e] of Object.entries(o.srs))if(!impObj(e))return 'Die Wiederholungsdaten in der Datei sind beschädigt ('+w+').'}
+ if(o.mast!=null)for(const [w,v] of Object.entries(o.mast))if(!isFinite(+v))return 'Die Wortdaten in der Datei sind beschädigt ('+w+').';
+ for(const k of ['school','schoolSeen'])if(Array.isArray(o[k])&&!o[k].every(g=>typeof g=='string'))return 'Die Schulbuchstaben in der Datei sind beschädigt.';
+ return ''};
+const impSet=o=>{KEYS.forEach(k=>{st[k]=k in o?JSON.parse(JSON.stringify(o[k])):(k in DEF?JSON.parse(JSON.stringify(DEF[k])):undefined)});st.lsn=o.lsn;st.v=o.v;st.cv=o.cv};
+/* the dry run builds every page and the planner state from the candidate, without storing anything */
+const impDry=()=>{const tab=st.tab;IMPDRY=1;try{for(const t of T){if(t=='lektion'&&!st.les)continue;st.tab=t;views[t]()}const b=lvB();Object.values(b.it).forEach(e=>{lvStatus(e);lvM(e);lvSolid(e)});const S=lvSet();lvBegState(S);lfFocus();lfPend()}finally{st.tab=tab;IMPDRY=0}};
+const lsGet=k=>{try{return localStorage.getItem(k)}catch(e){return null}},lsPut=(k,v)=>{try{if(v==null)localStorage.removeItem(k);else localStorage.setItem(k,v);return true}catch(e){return false}};
+const impLoad=x=>{const say=t=>{const e=$('impmsg');if(e)e.textContent=t;IMPMSG=t};let keep=null,prev=null,wrote=false;const tab=st.tab;
+ const back=()=>{IMPDRY=0;if(keep){impSet(keep);migrate()}st.tab=tab};
+ try{let o;try{o=JSON.parse(x)}catch(e){say('Diese Datei ist keine gültige Sicherung. Der bisherige Fortschritt ist unverändert.');return false}
+  const bad=impCheck(o)||impDeep(o);if(bad){say(bad+' Der bisherige Fortschritt ist unverändert.');return false}
+  keep=JSON.parse(JSON.stringify(snap()));
+  /* 1. test the candidate in memory only */
+  try{IMPDRY=1;impSet(o);st.app=APPV;migrate();IMPDRY=0;if(!st.path||!isFinite(st.path.cur)||!isFinite(+st.stars))throw Error('path');impDry()}
+  catch(e){back();safeRender();say('Die Sicherung passt nicht zu dieser App ('+String(e&&e.message||e).slice(0,60)+'). Der bisherige Fortschritt ist unverändert.');return false}
+  const cand=JSON.stringify(snap());
+  /* 2. commit: copy of the current profile, the candidate, read back */
+  prev=[lsGet('lesenV2_preimp'),lsGet('lesenV2_preimpd')];
+  if(!lsPut('lesenV2_preimp',JSON.stringify(keep))||!lsPut('lesenV2_preimpd',new Date().toISOString())){lsPut('lesenV2_preimp',prev[0]);lsPut('lesenV2_preimpd',prev[1]);back();safeRender();say('Vor dem Laden konnte keine Kopie des jetzigen Stands gespeichert werden (Speicher voll). Nichts wurde geändert. Bitte zuerst „Save progress file“.');return false}
+  wrote=true;if(!save())throw Error('quota');if(lsGet('lesenV2')!==cand)throw Error('readback');
+  /* 3. show it */
+  if(IMPFAULT){const f=IMPFAULT;IMPFAULT='';throw Error(f)}UNS=null;resetFree();syncCtl();render();
+  say(`Sicherung geladen und gespeichert: ${st.stars} Sterne, ${(st.school||[]).length} Schulbuchstaben. Der vorherige Stand liegt als Kopie bereit.`);return true}
+ catch(e){back();let kept=false;if(keep){const k=JSON.stringify(snap());kept=lsGet('lesenV2')===k||(save()&&lsGet('lesenV2')===k)}if(wrote&&prev){lsPut('lesenV2_preimp',prev[0]);lsPut('lesenV2_preimpd',prev[1])}safeRender();
+  const why=e&&e.message=='quota'?'Speicher voll':e&&e.message=='readback'?'gespeicherter Stand stimmte nicht':'Fehler beim Anzeigen';
+  say(kept?`Die Sicherung wurde nicht übernommen (${why}). Der bisherige Fortschritt ist unverändert gespeichert.`:`Die Sicherung wurde nicht übernommen (${why}). Der bisherige Fortschritt ist noch in diesem Fenster, konnte aber nicht gespeichert werden – bitte sofort „Save progress file“ antippen.`);return false}};
+let IMPMSG='',IMPFAULT='';
 const repairLes=()=>{const R=st.les;if(!R)return;const s=R.steps[R.si];if(!s)return;
  if((s.k=='schreib'||s.k=='puz')&&s.list[s.i]){const o=s.list[s.i],tg=s.k=='schreib'?o.target:o.words;if(s.used.length>=tg.length){s.i++;s.used=[];s.miss=0;s.hint=false;if(s.i>=s.list.length)s.done=true}}
  if(s.k=='diktat'&&s.list[s.i]&&s.lock){s.i++;s.typed='';s.tries=0;s.lock=false;s.fb='';if(s.i>=s.list.length)s.done=true}
- if(s.k=='trace'&&s.i>=s.items.length)s.done=true;if(s.k=='flink'&&s.t0)s.t0=0};
+ if(s.k=='trace'&&s.i>=s.items.length)s.done=true;if(s.k=='flink'&&s.t0)s.t0=0;
+ if(s.k=='kbpilot'&&s.sh){s.i++;s.sh=0;s.w=[];if(s.i>=s.list.length)s.done=true}};
 const migrate=()=>{const cn=LS.map(l=>l.n),old=Array.isArray(st.lsn)?st.lsn:OLDN;
  if(!st.path||typeof st.path!='object')st.path={cur:0,done:{}};if(!st.path.done||typeof st.path.done!='object')st.path.done={};
  if(old.join('|')!=cn.join('|')){const mp=i=>{let n=old[i];if(n=='C Q V X Y')n='V X';return cn.indexOf(n)},d={},lg={};
@@ -1216,7 +1283,7 @@ const migrate=()=>{const cn=LS.map(l=>l.n),old=Array.isArray(st.lsn)?st.lsn:OLDN
  st.prac=st.prac.filter(w=>typeof w=='string');st.prac.forEach(w=>{if(!st.srs[w]&&!st.srs[w+'#s'])st.srs[w]={w,b:0,due:0,sk:'read'}});
  if((+st.cv||0)<CV&&st.les&&!st.les.fin)st.les=null;st.cv=CV;
  const L_=st.les;if(L_&&!(Array.isArray(L_.steps)&&L_.steps.length&&L_.si>=0&&L_.si<L_.steps.length&&L_.steps.every(s=>s&&SV[s.k])&&(L_.li<0||L_.li<LS.length)))st.les=null;
- repairLes()};
+ lvQuar();lfInit();repairLes()};
 if(SX()){st.wl='m';st.sl='m'}
 const syncCtl=()=>{$('vlocal').checked=!!st.vloc;$('kidname').value=st.name||'';$('vrate').value=st.speech?.rate||'slow';$('unlock').textContent=st.unlock?'Lektionen wieder sperren':'Alle Lektionen freischalten';if('speechSynthesis' in window){pickVoice();voiceCheck()}};
 /* ================= 🔗 Laute verbinden – sound-blending training (v2) =================
@@ -1287,7 +1354,7 @@ const lvNow=()=>LVDAY?Date.parse(LVDAY+'T12:00:00')+(lvNow.k=(lvNow.k||0)+1):Dat
 const lvB=()=>{const b=st.lvb=st.lvb&&typeof st.lvb=='object'?st.lvb:{};for(const k in LVDEF)if(!(k in b))b[k]=JSON.parse(JSON.stringify(LVDEF[k]));for(const k in LVDEF.cfg)if(!(k in b.cfg))b.cfg[k]=LVDEF.cfg[k];
  if(b.beg==null)b.beg=!Object.values(b.it).some(e=>e&&e.i&&e.i[0]>0);return b};
 const cap1=s=>s?s[0].toUpperCase()+s.slice(1):s;
-const lvSet=()=>{const sx=SX();if(sx)return sx;if(kbOn()&&(st.school||[]).length)return new Set(st.school);const k=known('all');return k.size?k:learned(0)};
+const lvSet=()=>{const sx=SX();if(sx)return sx;if(kbOn()&&SCR().length)return new Set(SCR());if((st.schoolSync||kbOn()||st.schoolEver)&&!SCR().length)return new Set();const k=known('all');return k.size?k:learned(0)};
 const lvSK=S=>[...S].sort().join(',');
 const lvOK=(t,S)=>okW(t,S)&&!/[cqvxy]/i.test(t.replace(/ch|ck|qu/gi,''));
 let LVWc=null;const lvWords=()=>LVWc||(LVWc=(()=>{const m=new Map();[...BANK.map(w=>[w[0],w[1],w[2]]),...NM.map(([s,e])=>[s.replace(/-/g,''),e,s]),...LVN].forEach(w=>{if(!m.has(w[0])&&!ASW.includes(w[0])&&!IRR.has(w[0])&&!NOSP.has(w[0])&&!VW.has(w[0])&&!NOAN.has(w[0])&&!/ai|y|c(?!h|k)|v|x|q(?!u)/i.test(w[0]))m.set(w[0],w)});return [...m.values()]})());
@@ -1318,8 +1385,9 @@ const lvPool0=(L,S)=>{const W=lvWords().filter(w=>lvOK(w[0],S)).map(w=>lvW(w,'w'
  case 12:return W.filter(w=>syls(w).length>=3||w.t.length>=8);
  case 13:return [...new Set([...LVSENT,...SENTS.map(x=>plain(x[0])),...GEN.slice(0,4000).map(x=>plain(x.t))])].filter(t=>t.split(' ').length<=6&&lvOK(t,S)).slice(0,120).map(t=>lvItem(t,'s'));
  }return []};
-const lvAvail=(L,S)=>L==0||lvPool(L,S).length>=1;
+const lvAvail=(L,S)=>lvPool(L,S).length>=1;
 const lvTop=S=>{for(let L=LVL.length-1;L>0;L--)if(lvAvail(L,S))return L;return 0};
+const lvNothing=S=>{for(let L=0;L<LVL.length;L++)if(lvAvail(L,S))return false;return true};
 /* current level = first available, not yet finished level; when everything possible with these letters is done: the highest available level (review continues; new letters unlock more) */
 const lvCur=(S=lvSet())=>{const b=lvB();for(let L=0;L<LVL.length;L++){if(!lvAvail(L,S)||b.ml[L]||L<b.min)continue;return L}return lvTop(S)};
 const lvAllDone=(S=lvSet())=>{const b=lvB();for(let L=0;L<LVL.length;L++)if(lvAvail(L,S)&&!b.ml[L]&&L>=b.min)return false;return true};
@@ -1352,23 +1420,23 @@ const lvNewPlan=(S,mode)=>{const b=lvB(),N=lvNewItems(S);if(!N.length)return nul
  const known=[];for(let l=1;l<=Math.max(L,1);l++)if(lvAvail(l,S))known.push(...lvPool(l,S).filter(x=>lvMx(b.it[x.k])));
  const easy=n=>lvPick(known.filter(x=>!focus.some(y=>y.k==x.k)),n,'easy'),sl=f0.tp=='w'||L==7||L==12?'sverb':'verbinden',tasks=[],add=t=>{if(t&&t.it&&t.it.length)tasks.push({...t,L})};
  if(known.length)add(lvTask('allein',easy(1),'C',{warm:1}));
- add(lvTask('langsam',[f0],'A'));add(lvTask(sl,focus.slice(0,2),'B'));if(mode=='int')add(lvTask('rutsche',[f0],'B',{man:1}));
+ add(lvTask('langsam',[f0],'A'));add(lvTask(sl,focus.slice(0,2),'B'));if(mode=='int'&&focus[1])add(lvTask('rutsche',[focus[1]],'B',{man:1}));
  add(lvTask('allein',shuffle(focus.map(x=>({...x}))),'C'));if(known.length)add(lvTask('allein',easy(1),'C',{warm:1}));
  return lvFix(tasks,S)};
 /* one outcome – only adult confirmations and auto-checked answers count; demos / slider / "Weiter" never do */
 const lvRec=(x,code,a)=>{const b=lvB(),L=a&&a.L!=null?a.L:lvCur(),e=lvE(x,L),D=lvDay(),first=!!a&&!(x.k in (a.tr||{})),add=(arr,v)=>{if(!arr.includes(v))arr.push(v)};
- if(code=='d'){e.d++;return}if(st.tab=='lektion'&&st.les&&st.les.kb){const c=st.les.kc=st.les.kc||{};c[code]=(c[code]||0)+1}
+ if(code=='d'){e.d++;return}const inL=st.tab=='lektion'&&st.les&&!st.les.fin,ownS=!inL&&a&&st.lvs&&!st.lvs.fin&&st.lvs.q.includes(a);if(inL&&st.les.kb){const c=st.les.kc=st.les.kc||{};c[code]=(c[code]||0)+1}
  if(a){a.tr=a.tr||{};a.tr[x.k]=(a.tr[x.k]||0)+(/a$|0$/.test(code)?1:0)}
  const ev=x.pv?{ci:{},o:{},tr:0,dr:0}:lvEv(L);
- if(code[0]=='C'){const hadC=e.h.some(h=>h[1][0]=='C'),ciDays=e.h.filter(h=>h[1]=='Ci').map(h=>h[0]);e.i[1]++;if(first){e.f[1]++;if(code=='Ci')e.f[0]++}
-  if(code=='Ci'){e.i[0]++;add(e.dy,D);{const sn=st.tab=='lektion'&&st.les&&st.les.sn||st.lvs&&st.lvs.sn;if(sn)add(e.ss,sn)}ev.ci[D]=(ev.ci[D]||0)+1;if(!hadC){e.tr++;ev.tr++}if(ciDays.some(d=>d<D)){e.dr++;ev.dr++}const n=ciDays.length;e.due=lvNow()+[1,2,4,7,14,30][Math.min(n,5)]*864e5}
+ if(code[0]=='C'){const hadC=e.h.some(h=>h[1][0]=='C'),ciDays=e.h.filter(h=>h[1]=='Ci').map(h=>h[0]);e.i[1]++;if(!hadC){e.f[1]++;if(code=='Ci')e.f[0]++}
+  if(code=='Ci'){e.i[0]++;add(e.dy,D);{const sn=inL?(st.les.sn||(st.les.sn='r'+(++lvB().sn))):ownS?st.lvs.sn:0;if(sn)add(e.ss,sn)}ev.ci[D]=(ev.ci[D]||0)+1;if(!hadC){e.tr++;ev.tr++}if(ciDays.some(d=>d<D)){e.dr++;ev.dr++}const n=ciDays.length;e.due=lvNow()+[1,2,4,7,14,30][Math.min(n,5)]*864e5}
   else{if(code=='Ch'){e.ch++;e.g[0]++;e.g[1]++}else e.x++;e.due=lvNow()}}
  if(code[0]=='B'){e.g[1]++;if(code=='Bh')e.g[0]++;else e.x++;if(!e.due||e.due>lvNow()+864e5)e.due=lvNow()+864e5}
  if(code[0]=='r'){e.r[1]++;if(code=='r1')e.r[0]++}
  if(code[0]=='o'){e.o[1]++;if(code=='o1'){e.o[0]++;add(e.od,D);ev.o[D]=(ev.o[D]||0)+1}else e.x++}
  e.h.push([D,code]);if(e.h.length>40)e.h.splice(0,e.h.length-40);if(!e.mt&&lvM(e))e.mt=D;if(!e.mto&&lvMo(e))e.mto=D;
  if(!x.pv)add(b.ld[L]=b.ld[L]||[],D);
- if(st.lvs&&st.lvs.d==D){const s=st.lvs;s.c=s.c||{};s.c[code]=(s.c[code]||0)+1}};
+ if(ownS){const s=st.lvs;s.c=s.c||{};s.c[code]=(s.c[code]||0)+1}};
 /* ---------- audio: ONE central policy ---------- */
 const LVA={db:null,has:new Set(),ok:!!window.indexedDB,el:null};
 const lvDB=()=>new Promise((ok,no)=>{if(LVA.db)return ok(LVA.db);try{const r=indexedDB.open('lesenAudio',1);r.onupgradeneeded=()=>r.result.createObjectStore('a');r.onsuccess=()=>ok(LVA.db=r.result);r.onerror=()=>no()}catch(e){no()}});
@@ -1474,7 +1542,7 @@ const lvSessionPlan=(mode,S=lvSet())=>{const b=lvB(),L=lvCur(S),P=lvPool(L,S),be
  const easyPool=all.filter(x=>{const e=b.it[x.k];return e&&(e.i[0]+e.g[0])>0&&e.i[0]>=e.x});
  const pk=b.pick&&all.find(x=>x.k==b.pick);
  if(L==0){const cv=P.filter(x=>x.tp=='cv'),wd=P.filter(x=>x.tp=='w');
-  add(lvTask('olaut',lvPick(cv.length?cv:wd,2,'new'),'B'));const ob=wd.length?lvChoose('obild',lvPick(wd,4),wd,S).slice(0,3):[];add(ob.length?lvTask('obild',ob,'B'):null);
+  const un=P.filter(x=>!lvMox(b.it[x.k]));add(lvTask('olaut',lvPick(un.length?un:cv.length?cv:wd,2,'new'),'B'));const ob=wd.length?lvChoose('obild',lvPick(wd,4),wd,S).slice(0,3):[];add(ob.length?lvTask('obild',ob,'B'):null);
   if(mode!='wdh'){add(lvTask('ogleich',lvChoose('ogleich',lvPick(P,3),P,S),'B'));if(mode=='int')add(lvTask('olaut',lvPick(cv.length?cv:wd,2,'hard'),'B'))}
   return lvFix(tasks,S)}
  const PW=L==13?[...lvPool(7,S),...lvPool(8,S),...lvPool(12,S)]:P;
@@ -1513,10 +1581,32 @@ const lvBegSeq=S=>{const sus=LVCS.filter(c=>S.has(c)),vo=['a','i','o','e','u'].f
  [...want,...W.filter(w=>!want.includes(w)&&!LVNAMES.has(w))].slice(0,6).forEach(w=>{const ww=lvWords().find(x=>x[0]==w);if(ww)seq.push({t:w,st:7,L:7,w:ww})});
  return seq.map(s=>s.w?{...lvW(s.w,'w'),st:s.st,L:s.L}:{...lvItem(s.t,s.L==5?'vc':'cv',{real:LVREAL.has(s.t)}),st:s.st,L:s.L})};
 /* secure in beginner mode: read alone in two different sessions (for the very first 4 items), later twice in one session; last attempt correct */
-const lvSecure=(x,idx)=>{const e=lvB().it[x.k];if(!e)return false;const C=e.h.filter(h=>h[1][0]=='C');if(!C.length||C[C.length-1][1]!='Ci')return false;return idx<4?(e.ss||[]).length>=2:e.i[0]>=2};
+const lvSolid=e=>{if(!e)return false;const C=e.h.filter(h=>h[1][0]=='C');const L3=C.slice(-3);return C.length>=2&&C[C.length-1][1]=='Ci'&&L3.filter(h=>h[1]=='Ci').length>=2};/* brief §10: two independent successes on separate opportunities, the latest one included */
+const lvSecure=x=>lvSolid(lvB().it[x.k]);
 /* the beginner step never goes backwards: once secure, an item stays reached (and keeps coming back as a familiar item) */
-const lvBegState=S=>{const seq=lvBegSeq(S),b=lvB(),reached=b.bk||(b.bk={});let n=0;while(n<seq.length&&(reached[seq[n].k]||lvSecure(seq[n],n))){if(!reached[seq[n].k])reached[seq[n].k]=lvDay();n++}return {seq,n,done:n>=seq.length,focus:seq[n],known:seq.slice(0,n),stage:seq[n]?seq[n].st:8}};
+const lvBegState=S=>{const seq0=lvBegSeq(S),b=lvB(),reached=b.bk||(b.bk={});const seq=[...seq0.filter(x=>x.tp!='w'),...seq0.filter(x=>x.tp=='w')];let n=0;while(n<seq.length&&(reached[seq[n].k]||lvSecure(seq[n],n))){if(!reached[seq[n].k])reached[seq[n].k]=lvDay();n++}return {seq,n,done:n>=seq.length,focus:seq[n],known:seq.slice(0,n),stage:seq[n]?seq[n].st:8}};
+const lvSylReady=(k,S)=>{const b=lvB(),e=b.it[k];return !!((b.bk||{})[k]||lvSolid(e)||lvM(e)||e&&e.h.some(h=>h[1]=='Ci'))};/* brief §12: a word needs at least one independent read of each of its syllables */
+const lvWordReady=(x,S)=>{if(x.tp!='w')return true;const b=lvB();if(lvSolid(b.it[x.k])||lvM(b.it[x.k]))return true;const ps=syls(x).map(y=>y.toLowerCase()).filter(y=>/^[^aeiouäöü]+[aeiouäöü]+$/.test(y));return ps.every(y=>lvSylReady(y,S))};
+const lvGPos=(x,g)=>{const u=lvU(x.t).map(y=>y.toLowerCase());if(!u.length)return false;return (typeof LFV!='undefined'&&LFV.includes(g))?u[u.length-1]==g&&u.length>1:u[0]==g};
+/* syllables that practise the focus grapheme: built from the grapheme and the ticked set (lfSyl), checked by position */
+const lvFocC=(g,S)=>typeof lfSyl=='function'?lfSyl(g,S).filter(x=>lvGPos(x,g)):[];
+const lvBegF=(S,B=lvBegState(S))=>{const b=lvB();if(B.done||!B.seq.length)return null;const pk=b.pick&&B.seq.slice(0,B.n+1).find(x=>x.k==b.pick);if(pk)return pk;
+ const g=typeof lfFocus=='function'?lfFocus():null;if(g&&B.n>0){const D0=lvDay(),FC=lvFocC(g,S),ck=FC.find(x=>{const e=b.it[x.k];return !(b.bk||{})[x.k]&&e&&lvSolid(e)&&!lvM(e)&&!(e.dy||[]).includes(D0)});if(ck)return ck;const gi=FC.find(x=>!(b.bk||{})[x.k]&&!lvSolid(b.it[x.k]));if(gi)return gi}return B.focus};
+/* never more than n planned presentations of one item in one round; a task that would exceed it is left out */
+const lvCap=(tasks,n=3,cnt={})=>{const K=t=>(t.it||[]).map(x=>(x.x||x).k),seen=new Set(),rk=tasks.map(t=>{if(t.m=='C')return 1;const ks=K(t),first=ks.some(k=>!seen.has(k));ks.forEach(k=>seen.add(k));return first?0:2}),keep=new Set();
+ [0,1,2].forEach(r=>tasks.forEach((t,i)=>{if(rk[i]!=r)return;const add={};K(t).forEach(k=>add[k]=(add[k]||0)+1);if(Object.keys(add).some(k=>(cnt[k]||0)+add[k]>n))return;Object.keys(add).forEach(k=>cnt[k]=(cnt[k]||0)+add[k]);keep.add(i)}));return tasks.filter((t,i)=>keep.has(i))};
 const lvBegPlan=S=>{const b=lvB(),B=lvBegState(S);if(B.done||!B.seq.length){return null}
+ {const f=lvBegF(S,B),K=B.seq.filter(x=>x.k!=f.k&&(b.bk||{})[x.k]),L=f.L,tasks=[],add=t=>{if(t&&t.it&&t.it.length){t.L=t.L??L;tasks.push(t)}};
+  const e=b.it[f.k],struggle=e?e.h.slice(-4).filter(h=>/a$/.test(h[1])).length>=2:false,fresh=!e||!e.h.some(h=>/^[ABC]/.test(h[1]));
+  const easy=n=>lvPick(K,n,'easy'),slide=f.tp=='w'?'sverb':'verbinden',E3=easy(Math.min(3,K.length)).filter(x=>x.k!==b.lastWarm),fam=K.length?(E3.length?[E3[Math.floor(Math.random()*E3.length)]]:easy(1)):[];if(fam[0])b.lastWarm=fam[0].k;
+  if(fam.length)add(lvTask('allein',fam,'C',{warm:1,L:fam[0].L}));
+  if(struggle){add(lvTask('langsam',[f],'A'));add(lvTask('rutsche',[f],'B',{man:1}));add(lvTask(slide,[f],'B'))}
+  else{const ck=e&&lvSolid(e)&&!lvM(e)&&!(e.dy||[]).includes(lvDay());if(!ck)add(fresh?lvTask('langsam',[f],'A'):lvTask(slide,[f],'B'));
+   add(lvTask('allein',[f,...lvPick(K.filter(x=>!fam.includes(x)),1,'due')],'C'));
+   const old=lvPick(K,2,'due');if(old.length)add(lvTask('allein',old.map(x=>({...x})),'C',{mix:1}));else{const cv=B.seq.filter(x=>x.k!=f.k&&x.tp=='cv'),wd=B.seq.find(x=>x.tp=='w');if(cv[0])add(lvTask('olaut',[cv[0]],'B'));if(cv[1])add(lvTask('olaut',[cv[1]],'B'));else if(wd)add(lvTask('olaut',[wd],'B'))}
+   add(lvTask('allein',[{...f}],'C',{later:1}))}
+  if(K.length){const ez=easy(Math.min(3,K.length)),o=ez.find(x=>!fam.some(y=>y.k==x.k))||ez[0];add(lvTask('allein',[{...o}],'C',{warm:1}))}
+  return lvCap(lvFix(tasks,S))}
  const pk=b.pick&&B.seq.slice(0,B.n+1).find(x=>x.k==b.pick),f=pk||B.focus,K=B.known.filter(x=>x.k!=f.k),L=f.L,tasks=[],add=t=>{if(t&&t.it&&t.it.length){t.L=t.L??L;tasks.push(t)}};
  const e=b.it[f.k],recentBad=e?e.h.slice(-4).filter(h=>/a$/.test(h[1])).length:0,struggle=recentBad>=2;
  const easy=n=>lvPick(K,n,'easy'),fam=K.length?easy(1):[];
@@ -1542,10 +1632,12 @@ const LVPV=['u','f','s','au','ei','sch','eu','ie'];
 const lvPreviewPlan=()=>{const b=lvB(),p=b.prev;if(!p)return [];const S=new Set(lvSet());S.add(p.u);const it=lvCV(S,[...LVCS,...LVCR,...LVCK]).filter(x=>lvU(x.t).some(u=>(GM[u.toLowerCase()]||u.toLowerCase())==p.u)).map(x=>({...x,pv:1}));
  const W=lvWords().filter(w=>lvOK(w[0],S)&&[...req(w[0])].includes(p.u)).map(w=>({...lvW(w,'w'),pv:1}));const pool=(it.length?it:W).slice(0,8);if(!pool.length)return [];
  const t=[lvTask('langsam',lvPick(pool,2),'A',{pv:1})];if(p.ph)t.push(lvTask('verbinden',lvPick(pool,2),'B',{pv:1}));return t};
-const lvFehlerPlan=S=>{const b=lvB(),E=Object.entries(b.it).filter(([k,e])=>!k.includes(':')&&e.x>0&&!lvM(e)).sort((p,q)=>q[1].x-p[1].x).slice(0,3);if(!E.length)return [];const all=[];for(let l=1;l<LVL.length;l++)all.push(...lvPool(l,S));lvBegSeq(S).forEach(x=>all.push(x));
+const lvFehlerPlan=S=>{const b=lvB(),all=[];for(let l=1;l<LVL.length;l++)all.push(...lvPool(l,S));lvBegSeq(S).forEach(x=>all.push(x));const E=Object.entries(b.it).filter(([k,e])=>!k.includes(':')&&e.x>0&&!lvM(e)&&all.some(x=>x.k==k&&lvOK(x.t,S))).sort((p,q)=>q[1].x-p[1].x).slice(0,3);if(!E.length)return [];
  const it=E.map(([k,e])=>all.find(x=>x.k==k)).filter(x=>x&&lvOK(x.t,S));if(!it.length)return [];const L=lvCur(S);return [lvTask('langsam',it.slice(0,2),'A'),lvTask('verbinden',it,'B'),lvTask('allein',shuffle(it),'C')].map(t=>({...t,L}))};
-const lvSchoolStep=set=>{const S=new Set(set);if(lvBegOn()){const B=lvBegState(S);if(B.focus){const it=[B.focus];return [{k:'lvx',a:{...lvTask(B.focus.tp=='w'?'sverb':'verbinden',it,'B'),L:B.focus.L},done:false}]}}
- let L=lvCur(S);if(L==0)L=1;const P=lvPool(L,S).length?lvPool(L,S):lvPool(1,S).length?lvPool(1,S):lvPool(4,S);if(!P.length)return [];const it=lvPick(P,2,'due');lvUse(it.map(x=>x.k),'lv:');return [{k:'lvx',a:{...lvTask(L==7||L==12?'sverb':'verbinden',it,'B'),L},done:false}]};
+const lvSchoolStep=set=>{const S=new Set(set);if(lvBegOn()){const B=lvBegState(S),f=lvBegF(S,B);if(f){const it=[f];return [{k:'lvx',a:{...lvTask(f.tp=='w'?'sverb':'verbinden',it,'B'),L:f.L},done:false,sch:'g'}]}}
+ let L=lvCur(S);if(L==0)L=1;const P=lvPool(L,S).length?lvPool(L,S):lvPool(1,S).length?lvPool(1,S):lvPool(4,S);if(!P.length)return [];const it=lvPick(P,2,'due');lvUse(it.map(x=>x.k),'lv:');return [{k:'lvx',a:{...lvTask(L==7||L==12?'sverb':'verbinden',it,'B'),L},done:false,sch:'g'}]};
+/* the independent chance in school practice: the guided target again, alone this time (help stays available and is recorded as help), plus one familiar item */
+const lvSchoolCheck=(g,set)=>{if(!g||!g.a||!g.a.it||!g.a.it.length)return null;const S=new Set(set),b=lvB(),t=g.a.it.map(x=>({...(x.x||x)})),known=lvBegOn()?lvBegState(S).known.filter(x=>!t.some(y=>y.k==x.k)&&x.tp=='cv'):[],fam=known.length?lvPick(known,1,'easy'):[];return {k:'lvx',a:{...lvTask('allein',shuffle([...t.slice(0,1),...fam]),'C'),L:g.a.L},done:false,sch:'c'}};
 /* ---------- view ---------- */
 const lvUnits=(x,a)=>a&&a.f=='sverb'?syls(x):lvU(x.t);
 const lvTrack0=(x,a)=>{const u=lvUnits(x,a),us=lvU(x.t);return `<div class="lvtrack" id="lvt" data-lv="tap" role="button" tabindex="0" aria-label="Tippen: weiter verbinden" style="--p:${a.p||0}">${u.map((y,j)=>`<span class="lu ${a.f=='sverb'?'c'+(j%2):lvCls(y,us,j)}" data-j="${j}"><b>${esc(y)}</b><i class="tl"></i></span>`).join('')}</div>`};
@@ -1605,7 +1697,8 @@ const lvDemo=(a,slow)=>{const x0=a.it[a.i];if(!x0||!$('lvt'))return;const x=x0.x
   lvAnim(a,T,()=>{lvRAF=setTimeout(run,sg=='nat'?0:600)},mp)};run()};
 const lvCtx=()=>{if(st.tab=='lektion'){const s=cur();return s&&s.k=='lvx'?s.a:null}if(st.tab!='verbinden')return null;const s=st.lvs;return s&&!s.fin?s.q[s.i]:null};
 /* a running session that no longer fits the ticked letters is dropped (history stays) */
-const lvValid=()=>{const s=st.lvs;if(s&&!s.fin&&s.sk!==lvSK(lvSet())+(s.beg?'|b':'')){st.lvs=null;return false}return true};
+const lvValid=()=>{const s=st.lvs;if(!s||s.fin)return true;if(s.sk!==lvSK(lvSet())+(s.beg?'|b':'')){st.lvs=null;return false}
+ if(s.d!==lvDay()||s.beg&&s.bf&&lvBegOn()&&(lvBegF(lvSet())||{}).k!==s.bf&&!((lvB().it[s.bf]||{}).ss||[]).includes(s.sn)){s.fin=1;s.stop=1;s.old=1;lvLog(s);return false}return true};
 let LVLAST=null;
 /* long words: shrink the letters until the widest state (sounds apart) fits the screen */
 const lvFit=()=>{const tr=$('lvt');if(!tr)return;tr.style.fontSize='';const us=[...tr.querySelectorAll('.lu')];if(us.length<2)return;lvDraw(0);const W=tr.clientWidth,wid=()=>us[us.length-1].getBoundingClientRect().right-us[0].getBoundingClientRect().left;let fs=parseFloat(getComputedStyle(tr).fontSize),k=0;while(wid()>W-4&&fs>20&&k++<40){fs*=.93;tr.style.fontSize=fs+'px'}};
@@ -1628,10 +1721,11 @@ const lvOut=(a,v)=>{const x=a.it[a.i],it=x.x||x;if(a.v=='oral'){lvRec(it,v,a);if
   if(st.lvs&&st.tab!='lektion'&&!a.pv&&!a.later){const s=st.lvs;s.q.splice(s.q.length-1,0,{...lvTask('allein',[{...it}],'C',{later:1}),L:a.L})}
   lvNextItem(a);a.msg='Das üben wir morgen wieder.'+(easy?' Jetzt etwas, das du schon kannst.':'')}};
 const lvStart=(act,S=lvSet())=>{const b=lvB();let q;let beg=false;
- if(act=='prev')q=lvPreviewPlan();else if(act=='fehler')q=lvFehlerPlan(S);else if(lvBegOn()&&act!='std'){q=lvBegPlan(S);beg=true;if(act=='short'&&q)q=q.filter(t=>!t.warm).slice(0,3)}
+ if(act=='prev')q=lvPreviewPlan();else if(act=='fehler')q=lvFehlerPlan(S);else if(lvBegOn()&&act!='std'){q=lvBegPlan(S);beg=true;if(act=='short'&&q)q=q.filter(t=>!t.warm).filter((t,i)=>i==0||t.m=='C').slice(0,3)}
  let kind=act;if(!q&&!beg&&act=='start'&&!b.pick&&lvNewItems(S).length&&(lvAllDone(S)||b.sn%2==0)){q=lvNewPlan(S,b.mode);if(q)kind='neu'}
- if(!q)q=lvSessionPlan(act=='short'?'wdh':b.mode,S),beg=false;
- b.sn++;st.lvs={d:lvDay(),q,i:0,t0:Date.now(),kind,sn:b.sn,beg,sk:lvSK(S)+(beg?'|b':''),fin:q.length?0:1,none:q.length?0:1};return st.lvs};
+ if(!q&&!beg&&act=='start'&&lfMixG()){q=lfMixPlan(S,lfMixG());if(q&&q.length)kind='fokus';else q=null}
+ if(!q)q=lvSessionPlan(act=='short'?'wdh':b.mode,S),beg=false;q=lvCap(q||[]);
+ b.sn++;st.lvs={d:lvDay(),q,i:0,t0:Date.now(),kind,sn:b.sn,beg,bf:beg?((lvBegF(S)||{}).k||''):'',sk:lvSK(S)+(beg?'|b':''),fin:q.length?0:1,none:q.length?0:1};return st.lvs};
 const lvAct=(act,b,d={})=>{lvValid();const a=lvCtx();
  if(act=='start'||act=='short'||act=='fehler'||act=='prev'||act=='std'){lvStopAudio();lvStart(act);SR();if(!LVSIM)lvAuto();return}
  if(act=='stop'){const s=st.lvs;lvStopAudio();if(s){s.fin=1;s.stop=1;lvLog(s)}SR();lvTalk('Das üben wir morgen wieder.');return}
@@ -1678,9 +1772,10 @@ const lvAuto=()=>{const a=lvCtx();if(!a||a.fin||a.i>=a.it.length)return;const x=
  if(a.auto){const s=a.auto;a.auto=0;save();setTimeout(()=>{if(lvCtx()===a&&a.i==i)lvDemo(a,s=='slow')},400);return}
  if(a.v=='slide'&&(a.m=='A'||a.f=='langsam')&&!a.p&&!a.man)setTimeout(()=>{if(lvCtx()===a&&a.i==i&&!a.p)lvDemo(a,true)},500);
  if(a.v=='read'&&a.f=='blitz')lvFlash(a)};
-const lvLog=s=>{if(s.logged)return;s.logged=1;const b=lvB(),c=s.c||{};b.ses.push({d:s.d,min:Math.max(1,Math.round((Date.now()-(s.t0||Date.now()))/60000)),n:s.i,of:s.q.length,ci:c.Ci||0,ch:(c.Ch||0)+(c.Bh||0),ca:(c.Ca||0)+(c.Ba||0),stop:s.stop?1:0,k:s.kind||'start',beg:s.beg?1:0});if(b.ses.length>200)b.ses.splice(0,b.ses.length-200)};
+const lvMin=s=>{const n=(s.c&&Object.values(s.c).reduce((p,q)=>p+q,0))||0;return Math.round((s.am||0)/60000)||(n?1:0)};
+const lvLog=s=>{if(typeof lfCheck=='function')lfCheck();if(s.logged)return;s.logged=1;const b=lvB(),c=s.c||{};b.ses.push({d:s.d,min:lvMin(s),n:s.i,of:s.q.length,ci:c.Ci||0,ch:(c.Ch||0)+(c.Bh||0),ca:(c.Ca||0)+(c.Ba||0),stop:s.stop?1:0,k:s.kind||'start',beg:s.beg?1:0});if(b.ses.length>200)b.ses.splice(0,b.ses.length-200)};
 /* ---------- parent reporting ---------- */
-const lvStatus=e=>{if(!e||!(e.i[1]+e.g[1]+e.o[1]))return ['⚪','Noch nicht geübt',0];const lc=e.h.filter(h=>h[1][0]=='C').slice(-1)[0];if(lvM(e)||e.i[1]>=2&&e.i[0]*100>=80*e.i[1]&&lc&&lc[1]=='Ci')return ['🟢','Sicher',3];const fails=e.x,ok=e.i[0]+e.g[0]+e.o[0];if(fails>=2&&e.i[0]*2<=e.i[1]&&ok<=fails)return ['🔴','Noch schwierig',1];return ['🟡','Mit Hilfe',2]};
+const lvStatus=e=>{if(!e||!(e.i[1]+e.g[1]+e.o[1]))return ['⚪','Noch nicht geübt',0];const lc=e.h.filter(h=>h[1][0]=='C').slice(-1)[0];if(lvM(e))return ['🟢','Sicher',3];if(lvSolid(e))return ['🟢','Sicher (noch an einem anderen Tag prüfen)',3];const fails=e.x,ok=e.i[0]+e.g[0]+e.o[0];if(fails>=2&&e.i[0]*2<=e.i[1]&&ok<=fails)return ['🔴','Noch schwierig',1];return ['🟡','Mit Hilfe',2]};
 const lvRet=e=>{const H=(e.h||[]).filter(h=>h[1][0]=='C');const f=H.find(h=>h[1]=='Ci');if(!f)return [0,0];const later=H.filter(h=>h[0]>f[0]);return [later.filter(h=>h[1]=='Ci').length,later.length]};
 const lvItems=()=>Object.entries(lvB().it).filter(([k])=>!k.includes(':'));
 const lvAdviceDE=()=>{const b=lvB(),S=lvSet(),E=lvItems().map(([k,e])=>e),beg=lvBegOn();const lst=a=>a.length<=1?a.join(''):a.slice(0,-1).join(', ')+' und '+a[a.length-1];
@@ -1739,7 +1834,7 @@ const lvChild=()=>{lvValid();const b=lvB(),S=lvSet(),L=lvCur(S),s=st.lvs,D=lvDay
  const head=`<div class="row" style="justify-content:space-between;margin:0;align-items:flex-start"><div><h2 style="margin:0">🔗 Laute verbinden</h2><p class="hint" style="margin:0">Aus Lauten werden Silben. Aus Silben werden Wörter.</p></div><div class="row" style="margin:0"><button class="btn ${beg?'ok':''}" data-lv="beg" title="Für Erwachsene">🌱 Ganz langsam anfangen: ${beg?'an':'aus'}</button><button class="btn" data-lv="parent">👪 Für Erwachsene</button></div></div>`;
  if(s&&!s.fin&&s.d==D){const a=s.q[s.i];return head+`<div class="lvbar"><div class="dots">${s.q.map((_,i)=>`<i class="${i<s.i?'d':i==s.i?'c':''}"></i>`).join('')}</div><button class="btn" data-lv="stop">😴 Für heute genug</button></div><div class="instr"><button data-lv="ins" aria-label="Aufgabe vorlesen">🔊</button><p>${esc(lvIns(a))}</p></div><div class="task">${lvTV(a)}</div>`}
  const fin=s&&s.fin&&s.d==D;
- return head+(fin?`<div class="done"><div class="bigstars">${s.none?'🔗':s.stop?'😴':'⭐'}</div><h2>${s.none?'Heute gibt es hier nichts zu üben.':s.stop?'Das üben wir morgen wieder.':'Toll verbunden!'}</h2>${s.up?`<p><b>${s.beg?'Ganz-langsam-Weg geschafft!':'Neue Stufe: '+esc(LVL[L][0])}</b></p>`:''}</div>`:'')+
+ return head+(fin?`<div class="done"><div class="bigstars">${s.none?'🔗':s.stop?'😴':'⭐'}</div><h2>${s.none?'Heute gibt es hier nichts zu üben.':s.stop?'Das üben wir morgen wieder.':'Toll verbunden!'}</h2>${s.none?`<p class="hint">${!(st.school||[]).length&&(st.schoolEver||kbOn())?'Es sind keine Schulbuchstaben ausgewählt. Bitte unter „🏫 Buchstaben ändern“ die Buchstaben antippen, die er schon kennt.':'Mit den ausgewählten Buchstaben gibt es noch keine Silbe zum Verbinden (zum Beispiel fehlt ein Vokal oder ein Mitlaut). Sobald ein weiterer Buchstabe dazukommt, geht es hier weiter.'}</p>`:''}${s.up?`<p><b>${s.beg?'Ganz-langsam-Weg geschafft!':'Neue Stufe: '+esc(LVL[L][0])}</b></p>`:''}</div>`:'')+
  `<div class="hero"><div><p class="hint" style="margin:0">${beg?`🌱 Schritt ${B.stage} von 8: ${esc(B.focus?B.focus.t:'')}`:`Stufe ${L}: ${esc(LVL[L][0])}`}</p><h2 style="margin:0">${doneToday?'Noch eine kurze Runde?':'Heute zuerst: Laute verbinden'}</h2><p class="hint" style="margin:0">${doneToday?'ca. 1–2 Minuten':beg?'ca. 3–5 Minuten':{int:'ca. 4–5 Minuten',norm:'ca. 3 Minuten',wdh:'ca. 1–2 Minuten'}[b.mode]} · Du kannst jederzeit aufhören.</p></div><button class="nextbtn" data-lv="${doneToday?'short':'start'}">▶ Los geht’s</button></div>
  <div class="row" style="justify-content:flex-start">${hard?'<button class="btn" data-lv="fehler">🎯 Fehler gezielt üben</button>':''}${b.prev?`<button class="btn" data-lv="prev">🌱 Neuer Laut: ${cap1(b.prev.u)}</button>`:''}</div>`};
 views.verbinden=()=>st.lvv=='p'?lvParent():lvChild();
@@ -1809,7 +1904,7 @@ const KBOBS=[['name','Buchstabenname statt Laut'],['e','Zusätzliches e'],['paus
 /* ---------- state ---------- */
 const kbB=()=>{const k=st.kb=st.kb&&typeof st.kb=='object'?st.kb:{on:false};const D={style:'karibu',sight:[],today:null,pages:{},obs:[],probes:[],swr:{},hist:[],cur:null,pdfIn:false,copy:''};for(const n in D)if(!(n in k)||k[n]===undefined)k[n]=JSON.parse(JSON.stringify(D[n]));if(!Array.isArray(k.sight))k.sight=[];if(!Array.isArray(k.obs))k.obs=[];if(!Array.isArray(k.probes))k.probes=[];if(!Array.isArray(k.hist))k.hist=[];if(!k.pages||typeof k.pages!='object')k.pages={};if(!k.swr||typeof k.swr!='object')k.swr={};return k};
 const kbOn=()=>!!(st.kb&&typeof st.kb=='object'&&st.kb.on);
-const kbSet=()=>{const sc=st.school||[];return sc.length?new Set(sc):lvSet()};
+const kbSet=()=>{const sc=SCR();return sc.length?new Set(sc):lvSet()};
 const kbDays=(a,b)=>Math.round((Date.parse(b)-Date.parse(a))/864e5);
 const kbQ=t=>'„'+t+'“';
 const kbSW=()=>new Set(kbOn()?kbB().sight:[]);
@@ -1916,7 +2011,7 @@ const kbSlideNote=(x,a)=>{if(!kbOn()||!a||a.f=='sverb'||!$)return '';const us=lv
  if(LVV(us[0]))return `<p class="hint kbsn">🛝 Der Pilot kommt zuerst: ${kbQ(us[0].toLowerCase())} halten und ohne Pause weiter zum ${us[1].toLowerCase()}.</p>`;
  return p0.cat=='stop'||p0.cat=='aff'?`<p class="hint kbsn">🛝 ⚡ Kurzer Laut: nicht oben halten. Mund schon auf ${kbQ(V)}, dann ${kbQ(lvCue({t:us.slice(0,vi+1).join('')}))}.</p>`:`<p class="hint kbsn">🛝 Langer Laut: oben halten, dann ohne Pause hinunter zum ${V}.</p>`};
 /* ---------- run builders (reuse the lesson runner: li -2 page, -3 Heute üben, -4 Wochen-Check) ---------- */
-const KBL={'-2':'📘 Karibu-Seite','-3':'📘 Heute üben','-4':'📋 Wochen-Check'};
+const KBL={'-2':'📘 Karibu-Seite','-3':'📘 Heute üben','-4':'📋 Wochen-Check','-5':'🔤 Neuer Buchstabe'};
 const kbX=(t,x={})=>({k:'lvx',a:{...t,...x},done:false});
 const kbNewLetterSteps=g=>{const G=L.find(l=>l[0].toLowerCase()==g)?.[0];if(!G)return [];return [{k:'laut',g:G},{k:'trace',items:[...new Set([G,G.toLowerCase()])],i:0}]};
 const kbEasy=(S,n=1,not=[])=>{const b=lvB(),B=lvBegOn()?lvBegState(S):null;const pool=B?B.known:[...lvPickable(S),...lvPool(1,S)].filter(x=>{const e=b.it[x.k];return e&&e.i[0]>0&&e.i[0]>=e.x});return lvPick(pool.filter(x=>!not.includes(x.k)),n,'easy').map(x=>({...x}))};
@@ -1928,24 +2023,25 @@ const kbBuildPage=()=>{const K=kbB(),c=K.cur||{},bp=+c.bp,pg=kbPg(bp),S=kbSet(),
  const ng=pg.type=='letter'&&pg.focus.length==1&&S.has(pg.focus[0])&&pg.focus[0].length>1?pg.focus[0]:null,hasG=x=>lvU(x.t).some(u=>(GM[u.toLowerCase()]||u.toLowerCase())==ng);
  let it=kbFit(kbReadable(bp,S),S,lvBegOn()?2:3);if(ng&&!it.some(hasG)){const extra=[...kbReadable(bp,S),...KBX.filter(w=>kbItOK(w[0],S)).map(w=>kbIt(w[0]))].filter(x=>hasG(x)&&syls(x).length<=2);const u=extra.filter((x,i,A)=>A.findIndex(y=>y.k==x.k)==i).slice(0,2).map(x=>({...x,L:kbLvl(x,S)}));if(u.length)it=[...u,...it].slice(0,3)}let book;
  if(it.length){const f=it[0],L=f.L,blend=f.tp=='w'?'sverb':'verbinden',e=lvB().it[f.k],fresh=!e||!(e.i[0]);
-  if(fresh)out.push(kbX(lvTask('langsam',[{...f}],'A'),{L}));if(f.tp!='w')out.push(kbX(lvTask('rutsche',[{...f}],'B',{man:1}),{L}));out.push(kbX(lvTask(blend,it.map(x=>({...x})),'B'),{L}));
+  if(fresh)out.push(kbX(lvTask('langsam',[{...f}],'A'),{L}));else if(f.tp!='w')out.push(kbX(lvTask('rutsche',[{...f}],'B',{man:1}),{L}));out.push(kbX(lvTask(blend,it.map(x=>({...x})),'B'),{L}));
   book=kbBookStep(bp,S,it)}
  else{const pl=lvBegOn()?lvBegPlan(S):null,t=pl&&pl.find(t=>!t.warm);if(t)out.push(kbX(t));else{const ss=lvSchoolStep(S);out.push(...ss)}const dm=kbDemoItems(bp,S);book=dm.length?kbBookStep(bp,S,dm,'Diese Silbe kommt bei ihm erst später dran – heute zeigst du sie vor.',1):kbBookStep(bp,S,[])}
  out.push(book);out.push({k:'kbadapt',x:'after',done:false});
  const sp=kbSentPool(S);if(sp.length&&!lvBegOn())out.push({k:'kbsent',list:lvPick(sp.map(t=>lvItem(t,'s')),2).map(x=>x.t),i:0,rr:0,done:false,opt:1});
  const end=kbEasy(S,1,it.map(x=>x.k));if(end.length)out.push(kbX(lvTask('allein',end,'C',{warm:1}),{L:end[0].L||1}));
- out.push({k:'fertig',done:true});return out};
+ out.push({k:'fertig',done:true});return kbCapSteps(out)};
 const kbBuildToday=()=>{const K=kbB(),S=kbSet(),b=lvB(),D=lvDay(),out=[];
  out.push({k:'kbinfo',plan:1,done:true});
- const sc=st.school||[];sc.slice(-2).filter(g=>!(st.schoolSeen||[]).includes(g)).forEach(g=>out.push(...kbNewLetterSteps(g)));
- let plan=lvBegOn()?lvBegPlan(S):null;if(!plan){const nw=lvNewItems(S).length&&(b.sn%2==0||lvAllDone(S))?lvNewPlan(S,b.mode):null;plan=nw||lvSessionPlan(b.mode=='wdh'?'norm':b.mode,S)}plan=plan||[];
+ const tn=K.tn&&K.tn.d==D?K.tn.n:0,bpD=(K.tn&&K.tn.d==D&&Array.isArray(K.tn.bp)?K.tn.bp:[]).slice();const again=tn>=1;out[0].round=tn+1;
+ if(lfPend().some(g=>lfS().later[g]!=D))out.push({k:'lfask',done:true});
+ let plan=lvBegOn()?lvBegPlan(S):null;if(!plan&&lfMixG())plan=lfMixPlan(S,lfMixG());if(plan&&again){plan=plan.filter(t=>!t.warm).filter((t,i)=>i==0||t.m=='C').slice(0,3)}if(!plan){const nw=lvNewItems(S).length&&(b.sn%2==0||lvAllDone(S))?lvNewPlan(S,b.mode):null;plan=nw||lvSessionPlan(b.mode=='wdh'?'norm':b.mode,S)}plan=plan||[];
  const end=plan.length>2&&plan[plan.length-1].warm?plan.pop():null;
  const warm=plan.length&&plan[0].warm?plan.shift():null;if(warm)out.push(kbX(warm));
  const pat=kbPattern(),f0=plan.find(t=>!t.warm&&t.it&&t.it[0]);if(pat&&f0){const x=f0.it[0].x||f0.it[0],r=kbInterv(pat,x,f0);out.push(...lvFix(r.t,S).map(t=>kbX(t,{L:f0.L,kbi:pat,kbp:1})))}
  plan.forEach(t=>out.push(kbX(t)));
  out.push({k:'kbadapt',x:'mid',done:false});
- const tp=K.today&&K.today.d==D?+K.today.p:0;let bk=null;
- if(tp&&kbPg(tp)){const it=kbFit(kbReadable(tp,S),S,lvBegOn()?1:2);bk={...kbBookStep(tp,S,it),why:'Das war heute in der Schule dran.'}}
+ const tp=K.today&&K.today.d==D?+K.today.p:0;let bk=null;if(again){const ah=tp&&kbPg(tp)&&!bpD.includes(tp)?null:ahChoose();if(ah)out.push(ah);else if(tp&&kbPg(tp)&&!bpD.includes(tp)){const it=kbFit(kbReadable(tp,S),S,lvBegOn()?1:2);bpD.push(tp);out.push({...kbBookStep(tp,S,it),why:'Das war heute in der Schule dran.',opt:1});out.push({k:'kbadapt',x:'after',done:false,opt:1})}out.push({k:'kbadapt',x:'transfer',done:false,opt:1});const x=kbEasy(S,1);if(x.length)out.push(kbX(lvTask('allein',x,'C',{warm:1,L:x[0].L||1})));out.push({k:'fertig',done:true});return kbCapSteps(out)}
+ if(tp&&kbPg(tp)){const it=kbFit(kbReadable(tp,S),S,lvBegOn()?1:2);bpD.push(tp);bk={...kbBookStep(tp,S,it),why:'Das war heute in der Schule dran.'}}
  else{const ah=ahChoose();if(ah)out.push(ah);else{const r=kbRec(S);if(r)bk=r}}
  if(bk){out.push({...bk,opt:1});out.push({k:'kbadapt',x:'after',done:false,opt:1})}
  out.push({k:'kbadapt',x:'transfer',done:false,opt:1});
@@ -1953,28 +2049,98 @@ const kbBuildToday=()=>{const K=kbB(),S=kbSet(),b=lvB(),D=lvDay(),out=[];
  const cw=kbCopyWord(S);if(cw&&(!K.copy||kbDays(K.copy,D)>=2)&&!lvBegOn())out.push({k:'kbcopy',w:cw,ph:0,done:false,opt:1});
  if(!lvBegOn()&&(b.sn%3==0)){const pw=kbPilotWords(S);if(pw.length>=2)out.push({k:'kbpilot',list:pw,i:0,w:[],done:false,opt:1})}
  const e2=end||(()=>{const x=kbEasy(S,1);return x.length?lvTask('allein',x,'C',{warm:1,L:x[0].L||1}):null})();if(e2)out.push(kbX(e2));
- out.push({k:'fertig',done:true});return out};
+ out.push({k:'fertig',done:true});return kbCapSteps(out)};
+const kbCapSteps=(steps,cnt={})=>{const keep=new Set(lvCap(steps.filter(z=>z.k=='lvx').map(z=>z.a),3,cnt));return steps.filter(z=>z.k!='lvx'||keep.has(z.a))};
 const kbBuildProbe=()=>{const S=kbSet(),b=lvB(),L=Math.max(1,lvCur(S)),seen=new Set();const P=[];for(let l=1;l<=Math.min(13,L+1);l++)if(lvAvail(l,S)&&l!=13)P.push(...lvPool(l,S).map(x=>({...x,L:l})));if(lvBegOn())P.unshift(...lvBegSeq(S));
  const U=P.filter(x=>{if(seen.has(x.k))return false;seen.add(x.k);return true});
  const fam=lvPick(U.filter(x=>{const e=b.it[x.k];return e&&e.i[0]>0}),3,'due'),unf=lvPick(U.filter(x=>{const e=b.it[x.k];return (!e||!e.i[1])&&kbLvl(x,S)<=L+(lvBegOn()?0:1)}),3,'new');
  const items=shuffle([...fam.map(x=>({...x,fam:1})),...unf.map(x=>({...x,fam:0}))]);
  return [{k:'kbinfo',probe:1,done:true},{k:'kbprobe',items,i:0,res:[],done:!items.length},{k:'fertig',done:true}]};
-const kbBuild=li=>li==-2?kbBuildPage():li==-3?kbBuildToday():kbBuildProbe();
+const kbBuild=li=>li==-2?kbBuildPage():li==-3?kbBuildToday():li==-5?kbBuildLetter():kbBuildProbe();
 const kbWrap=R=>{if(R.li<=-2&&R.li>-10){const b=lvB();b.sn++;Object.assign(R,{kb:1,d:lvDay(),sn:b.sn,kc:{},t0:Date.now(),bp:R.li==-2?+(kbB().cur||{}).bp:0})}return R};
+/* ---------- school letters: newly ticked → offered → introduced (module) → focus in mixed practice → secure.
+   Ticking a letter or finishing a lesson is never mastery; mastery stays the reading evidence (lvE). ---------- */
+const LFH={m:['Lippen zusammen und summen.','Mmmm – ein langer Laut.'],a:['Mund weit auf.','Aaaa'],l:['Zungenspitze hinter den oberen Zähnen, die Luft fließt seitlich vorbei.','Llll – ein langer Laut.'],i:['Mund breit wie beim Lächeln.','Iiii'],o:['Lippen rund wie ein O.','Oooo'],e:['Mund leicht offen und breit.','Eeee'],t:['Zungenspitze kurz an die oberen Zähne, dann lösen.','t – ganz kurz, nicht „te“.'],r:['Hinten im Hals reiben oder mit der Zunge rollen.','Rrrr – lang.'],n:['Zungenspitze hinter den oberen Zähnen, die Luft geht durch die Nase.','Nnnn – ein langer Laut.'],s:['Zähne fast zu, die Luft zischt oder summt.','Ssss – lang.'],u:['Lippen rund und nach vorn.','Uuuu'],f:['Obere Zähne auf die Unterlippe, pusten.','Ffff – lang.'],h:['Nur warme Luft aus dem Mund hauchen.','h – ein Hauch.'],d:['Zungenspitze kurz an die oberen Zähne, weicher als t.','d – kurz.'],w:['Obere Zähne auf die Unterlippe und dabei summen.','Wwww – lang.'],b:['Lippen zu, dann weich öffnen.','b – kurz.'],k:['Hinten im Mund kurz lösen.','k – kurz.'],p:['Lippen zu, dann mit einem Luftstoß öffnen.','p – kurz.'],g:['Hinten im Mund kurz und weich.','g – kurz.'],z:['t und s ganz schnell zusammen.','z klingt wie „ts“.'],j:['Zunge nah am Gaumen, wie ein kurzes i.','j wie in Jo-Jo.'],v:['Meist wie f (Vogel), in manchen Wörtern wie w (Vase).','f oder w.'],c:['Selten; oft wie k (Computer).','k'],q:['Kommt nur als Qu vor.','Qu klingt wie „kw“.'],x:['k und s zusammen.','x klingt wie „ks“.'],y:['Selten; oft wie ü (Typ) oder j (Yoga).','ü oder j.'],
+ au:['Zwei Vokale gleiten ineinander: von a nach u. Ein Laut – nicht A und U getrennt.','Au wie in Auto.'],ei:['Geschrieben e und i, gesprochen „ai“.','Ei wie in Eis.'],eu:['Geschrieben e und u, gesprochen „oi“.','Eu wie in Eule.'],'äu':['Klingt wie eu („oi“); man schreibt äu, wenn es ein verwandtes Wort mit au gibt (Haus – Häuser).','Äu wie in Mäuse.'],ie:['Ein langes i; das e spricht man nicht.','ie – ein langes Iiii.'],sch:['Drei Buchstaben, ein einziger Laut: Lippen rund, die Luft zischt. Nicht S, C, H einzeln.','Schhhh – lang.'],ch:['Nach a, o, u und au hinten im Hals (wie in „ach“), sonst vorne am Gaumen (ich).','ch – lang.'],st:['Am Anfang eines Wortes oder einer Silbe „scht“ (Stern).','St = „scht“.'],sp:['Am Anfang eines Wortes oder einer Silbe „schp“ (Spiel).','Sp = „schp“.'],pf:['p und f schnell hintereinander.','Pf wie in Pferd.'],qu:['Gesprochen „kw“.','Qu wie in Qualle.'],ng:['Ein einziger Laut hinten im Mund; ein g hört man nicht.','ng wie in Ring.'],nk:['Der ng-Laut und dann k.','nk wie in Bank.'],ck:['Klingt wie k; steht nach einem kurzen Vokal.','ck wie in Decke.'],tz:['Klingt wie z; steht nach einem kurzen Vokal.','tz wie in Katze.'],'ä':['Ähnlich wie e, der Mund etwas weiter offen.','Ää'],'ö':['Lippen rund wie bei o, Zunge wie bei e.','Öö'],'ü':['Lippen rund wie bei u, Zunge wie bei i.','Üü'],'ß':['Ein scharfes, stimmloses s nach langem Vokal oder Doppellaut (Straße, heiß).','ß – Ssss.'],dopp:['Zwei gleiche Mitlaute (Ball, Teller): man spricht einen Laut, der Vokal davor ist kurz.','kurz lesen.']};
+const LFV=['a','e','i','o','u','au','ei','eu','äu','ie','ä','ö','ü'],LGF=LG.flatMap(x=>x[1]).map(x=>x.toLowerCase());
+const lfS=()=>{let f=st.lf;if(!f||typeof f!='object'||Array.isArray(f))f=st.lf={q:[],a:null,done:{},later:{},rev:null,revd:'',est:{}};if(!Array.isArray(f.q))f.q=[];['done','later','est'].forEach(k=>{if(!f[k]||typeof f[k]!='object')f[k]={}});const sc=st.school||[];f.q=f.q.filter((g,i,A)=>sc.includes(g)&&!f.done[g]&&A.indexOf(g)==i);if(f.a&&!sc.includes(f.a))f.a=null;return f};
+/* first start of this version: an existing profile keeps every school letter as existing school knowledge (nothing restarts);
+   a short, voluntary check is offered instead. Only a brand-new profile treats its ticked letters as „neu“. */
+const lvQuar=()=>{const b=st.lvb;if(!impObj(b))return;for(const [k,t] of IMPT.lvb)if(!impTyp(b[k],t)){b.qx=impObj(b.qx)?b.qx:{};b.qx['('+k+')']=b[k];delete b[k]}
+ if(impObj(b.it))for(const [k,e] of Object.entries(b.it))if(lvItBad(e)){b.qx=impObj(b.qx)?b.qx:{};b.qx[k]=e;delete b.it[k]}
+ const K=st.kb;if(impObj(K))for(const [k,t] of IMPT.kb)if(!impTyp(K[k],t)){K.qx=impObj(K.qx)?K.qx:{};K.qx[k]=K[k];delete K[k]}};
+const lfInit=()=>{const had=st.lf&&typeof st.lf=='object';const f=lfS();if(had)return;const seen=st.schoolSeen||[],b=lvB(),ev=g=>Object.entries(b.it).some(([k,e])=>e.i&&e.i[0]>0&&k.includes(g));
+ const old=st.stars>0||Object.keys(b.it).length>0||(st.slog||[]).length>0||Object.keys((st.path||{}).done||{}).length>0;
+ (st.school||[]).forEach(g=>{if(old||seen.includes(g)||ev(g))f.done[g]='alt';else f.q.push(g)});if(old&&(st.school||[]).length)f.mig=lvDay();if((st.school||[]).length)st.schoolEver=1};
+const lfOrd=g=>((typeof KBLP!='undefined'&&KBLP[g])||900)+Math.max(0,LGF.indexOf(g))/100;
+const lfPend=()=>{const f=lfS();return f.q.filter(g=>!f.done[g]).sort((p,q)=>lfOrd(p)-lfOrd(q))};
+const lfRec=()=>{const f=lfS(),p=lfPend();return f.a&&p.includes(f.a)?f.a:p[0]||null};
+const lfRet=()=>{const f=st.lf;if(!f||typeof f!='object'||!f.est)return null;const sc=st.school||[],D=lvDay();return Object.keys(f.est).filter(g=>sc.includes(g)&&!(f.rc||{})[g]&&kbDays(f.est[g],D)>=2).sort((p,q)=>f.est[p]<f.est[q]?-1:1)[0]||null};
+const lfFocus=()=>{const f=st.lf;if(!f||typeof f!='object')return null;const sc=st.school||[];if(f.rev&&f.revd==lvDay()&&sc.includes(f.rev))return f.rev;return f.a&&f.done&&f.done[f.a]&&sc.includes(f.a)?f.a:lfRet()};
+const lfMixG=()=>{const g=lfFocus();if(g)return g;const f=st.lf;if(!f||typeof f!='object')return null;const r=lfRecent(1)[0];return r&&f.done[r]&&kbDays(f.done[r],lvDay())<=21?r:null};
+const lfRecent=n=>{const f=lfS();return Object.entries(f.done).filter(([g,d])=>d!='alt'&&(st.school||[]).includes(g)).sort((p,q)=>p[1]<q[1]?1:-1).slice(0,n).map(x=>x[0])};
+const lfIntro=g=>{g=g.toLowerCase();const f=lfS();if(!f.done[g])f.done[g]=lvDay();f.q=f.q.filter(x=>x!=g);const ss=st.schoolSeen=st.schoolSeen||[];if(!ss.includes(g))ss.push(g);if(!f.est[g])f.a=g};
+const lfSyl=(g,S)=>{const isV=LFV.includes(g),out=[];if(isV)['m','l','n','s','r','f','w','h','t','d','b','k','p','g','sch'].filter(c=>S.has(c)).forEach(c=>out.push(cap1(c)+g));else ['a','i','o','e','u'].filter(v=>S.has(v)).forEach(v=>out.push(cap1(g)+v));
+ return out.filter(t=>lvOK(t,S)&&!LVNOT.has(t.toLowerCase())).slice(0,4).map(t=>({...lvItem(t,'cv',{real:LVREAL.has(t.toLowerCase())}),L:1}))};
+const lfWords=(g,S)=>lvWords().filter(w=>lvOK(w[0],S)&&[...req(w[0])].includes(g)&&w[2].split('-').length<=2&&!LVNAMES.has(w[0])).map(w=>({...lvW(w,'w'),L:7}));
+/* familiar items: read alone before, all letters allowed, without the new letter */
+const lvPickFam=(S,g)=>{const b=lvB(),all=[];for(let l=1;l<LVL.length;l++)if(lvAvail(l,S))all.push(...lvPool(l,S).map(x=>({...x,L:x.L||l})));all.push(...lvBegSeq(S));return all.filter((x,i,A)=>A.findIndex(y=>y.k==x.k)==i&&!(g&&x.k.includes(g))&&(b.it[x.k]&&b.it[x.k].i[0]>0||(b.bk||{})[x.k]))};
+const lfFindStep=(g,S)=>{const G=cap1(g),fam=[...S].filter(x=>x!=g&&x.length<=2&&LGF.includes(x)).slice(0,6);if(!fam.length)return null;const ds=[],CF={l:['I'],i:['l'],I:['l']},bad=new Set([...(CF[g]||[]),...(CF[G]||[])]);fam.forEach(x=>{[cap1(x),x].forEach(c=>{if(!bad.has(c)&&c.toLowerCase()!=g)ds.push(c)})});const tiles=shuffle([...shuffle(ds).slice(0,8).map(c=>({c,t:0})),{c:G,t:1},{c:G,t:1},{c:g,t:1},{c:g,t:1}]);return {k:'lffind',g,tiles,miss:0,done:false}};
+const kbBuildLetter=()=>{const K=kbB(),g=(K.lf||{}).g,S0=kbSet(),S=new Set(S0),G=(L.find(l=>l[0].toLowerCase()==g)||[])[0],out=[{k:'lfinfo',g,done:true}];if(!g||!G)return [...out,{k:'fertig',done:true}];S.add(g);
+ const fam=lvPick(lvPickFam(S,g),1,'easy');if(fam.length)out.push(kbX(lvTask('allein',fam.map(x=>({...x})),'C',{warm:1}),{L:fam[0].L||1}));
+ out.push({k:'laut',g:G});out.push({k:'lfsay',g,done:false});const fd=lfFindStep(g,S);if(fd)out.push(fd);const an=anlautStep(G);if(an)out.push(an);
+ out.push({k:'trace',items:[...new Set([G,G.toLowerCase()])],i:0});
+ const sy=lfSyl(g,S),W=lfWords(g,S);
+ if(sy.length){const a=sy[0],r=sy.slice(1);out.push(kbX(lvTask('langsam',[{...a}],'A'),{L:1}));out.push(kbX(lvTask('allein',[{...a}],'C'),{L:1}));if(r.length)out.push(kbX(lvTask('verbinden',r.slice(0,2).map(x=>({...x})),'B'),{L:1}));
+  const old=lvPick(lvPickFam(S,g).filter(x=>!fam.some(y=>y.k==x.k)),2,'due');out.push(kbX(lvTask('allein',shuffle([{...a},...(r[0]?[{...r[0]}]:[]),...old.map(x=>({...x}))]),'C',{mix:1}),{L:1}))}
+ else if(W.length){out.push(kbX(lvTask('sverb',[{...W[0]}],'B'),{L:7}));if(W[1])out.push(kbX(lvTask('allein',[{...W[1]}],'C'),{L:7}))}
+ out.push({k:'kbadapt',x:'transfer',done:false,opt:1});
+ const ck=[...(sy.length>1?[sy[1]]:sy.length?[]:W.slice(2,3)),...lvPick(lvPickFam(S,g),2,'easy')].map(x=>({...x}));if(ck.length)out.push(kbX(lvTask('allein',shuffle(ck),'C',{chk:1}),{L:1}));
+ out.push({k:'fertig',done:true});return kbCapSteps(out)};
+/* cumulative practice with a focus letter: about 40 % new, 40 % familiar (due first, then difficult), 20 % mixed contrast */
+const lfMixPlan=(S,g)=>{const b=lvB(),nw=[...lfSyl(g,S),...lfWords(g,S).filter(w=>lvWordReady(w,S))];if(!nw.length)return null;const now=lvNow(),fam=lvPickFam(S,g);
+ const due=fam.filter(x=>{const e=b.it[x.k];return e&&e.due&&e.due<=now}),hard=fam.filter(x=>{const e=b.it[x.k];return e&&e.x>0&&!lvM(e)&&!due.includes(x)}),rest=fam.filter(x=>!due.includes(x)&&!hard.includes(x));
+ const old=[...lvPick(due,2,'due'),...lvPick(hard,2,'hard'),...lvPick(rest,2,'')].filter((x,i,A)=>A.findIndex(y=>y.k==x.k)==i);
+ const nC=nw.filter(x=>x.tp!='w'),nW=nw.filter(x=>x.tp=='w'),D0=lvDay(),chk=nC.filter(x=>{const e=b.it[x.k];return e&&lvSolid(e)&&!lvM(e)&&!(e.dy||[]).includes(D0)}),dueN=[...chk,...nC.filter(x=>{const e=b.it[x.k];return e&&e.due&&e.due<=now&&!chk.includes(x)})],n1=[...chk.slice(0,1),...lvPick(dueN.filter(x=>x!==chk[0]),2,'due'),...lvPick(nC.filter(x=>!dueN.includes(x)),2,'newC')].slice(0,2),w1=lvPick(nW,1,'newC'),t=[],c=x=>x.map(y=>({...y}));if(old[0])t.push(lvTask('allein',c([old[0]]),'C',{warm:1}));
+ if(n1.length){const g1=n1.filter(x=>!(((b.it[x.k]||{}).dy)||[]).some(d=>d<D0));if(g1.length)t.push(lvTask('verbinden',c(g1),'B'));t.push(lvTask('allein',c([...n1,...dueN.filter(x=>!n1.includes(x))].slice(0,3).concat(w1)),'C'))}else if(w1.length){t.push(lvTask('sverb',c(w1),'B'));t.push(lvTask('allein',c(w1),'C'))}if(old.length>1)t.push(lvTask('allein',c(old.slice(1,3)),'C'));
+ const mx=[...lvPick(nw,1,'hard'),...lvPick(old,1,'easy')];if(mx.length>=2)t.push(lvTask('allein',c(shuffle(mx)),'C',{mix:1}));
+ return lvCap(lvFix(t.filter(x=>x.it.length).map(x=>({...x,L:x.L??(x.it[0].L||1)})),S))};
+const lfCheck=()=>{const f=st.lf;if(!f||typeof f!='object')return;{const g=lfRet();if(g&&!f.a){const D=lvDay(),b=lvB(),es=lfSyl(g,lvSet()).map(x=>b.it[x.k]).filter(e=>e&&e.h.some(h=>h[0]==D&&h[1][0]=='C'));if(es.length){f.rc=f.rc||{};f.rc[g]=D;if(!es.some(e=>e.h.some(h=>h[0]==D&&h[1]=='Ci'))){delete f.est[g];f.a=g}}}}if(!f.a||!f.done||!f.done[f.a])return;const S=lvSet(),it=lfSyl(f.a,S),b=lvB(),d0=f.done[f.a],n=it.filter(x=>{const e=b.it[x.k];return lvM(e)||lvSolid(e)&&d0!='alt'&&(e.dy||[]).some(d=>d>d0)}).length;
+ if(it.length&&n>=Math.min(2,it.length)||!it.length&&d0!='alt'&&kbDays(d0,lvDay())>=7){f.est=f.est||{};f.est[f.a]=lvDay();f.a=null}};
+const lfCard=inL=>{const f=lfS(),D=lvDay(),p=lfPend().filter(g=>!inL||f.later[g]!=D);if(!p.length)return '';const r=p.includes(lfRec())?lfRec():p[0],C=g=>cap(g);
+ return `<div class="kbcard lfcard"><h3 style="margin-top:0">🆕 Neu aus der Schule: ${p.map(g=>`<b>${C(g)}</b>`).join(', ')}</h3><p class="hint">${p.length>1?`Immer ein Buchstabe nach dem anderen – die anderen warten. Vorschlag: zuerst <b>${C(r)}</b>${f.a==r?' (schon begonnen)':' (kommt in der Fibel zuerst)'}. Du kannst auch einen anderen wählen.`:`Ein kurzer Einstieg: entdecken, sprechen, finden, schreiben, verbinden. Ca. 8 Minuten.`}</p>
+ <div class="row"><button class="btn go" data-lf="go" data-g="${r}">▶ ${C(r)} jetzt lernen</button>${p.filter(g=>g!=r).map(g=>`<button class="btn" data-lf="go" data-g="${g}">${C(g)} lernen</button>`).join('')}<button class="btn" data-lf="${inL?'skipask':'later'}">Später</button></div>
+ <p class="hint" style="margin-bottom:0"><button class="linkb" data-lf="known" data-g="${r}">${C(r)} kann er schon sicher</button>${p.length>1?` · <button class="linkb" data-lf="allknown">alle kann er schon</button>`:''}</p></div>`};
+const lfParent=()=>{const f=lfS(),sc=st.school||[],p=lfPend(),b=lvB(),D=lvDay(),E=Object.entries(b.it).filter(([k,e])=>!k.includes(':')&&!e.pv),sec=E.filter(([k,e])=>lvM(e)).length,today=E.filter(([k,e])=>!lvM(e)&&lvSolid(e)).length,due=E.filter(([k,e])=>e.due&&e.due<=lvNow()&&e.i&&e.i[1]).length;const saved=!SAVEFAIL&&STORE;
+ return `<div class="kbcard" id="lfpar"><h3 style="margin-top:0">Auf einen Blick</h3><ul style="margin:0;padding-left:1.2em"><li><b>Schulbuchstaben:</b> ${sc.length?sc.map(cap).join(' '):'keine ausgewählt'}</li>${p.length?`<li><b>Neu, wartet auf den Einstieg:</b> ${p.map(cap).join(', ')} – ausgewählt heißt noch nicht gelernt.</li>`:''}${f.a?`<li><b>Gerade im Fokus:</b> ${cap(f.a)} (eingeführt ${f.done[f.a]=='alt'?'früher':esc(String(f.done[f.a]))}; wird mit Bekanntem gemischt geübt, bis seine Silben sicher sind)</li>`:''}${(()=>{const q=Object.keys(impObj(b.qx)?b.qx:{}).concat(Object.keys(impObj((st.kb||{}).qx)?st.kb.qx:{}));return q.length?`<li><b>⚠️ Beschädigte Einträge beiseitegelegt:</b> ${esc(q.slice(0,6).join(', '))}${q.length>6?' …':''} – sie zählen nicht als Lesebeweis, bleiben aber im Profil und in jeder Sicherungsdatei.</li>`:''})()}<li><b>Lesen:</b> ${sec} an mehreren Tagen sicher · ${today} heute sicher (Wiederholung an einem anderen Tag steht aus) · ${due} zur Wiederholung fällig</li>${f.mig&&kbDays(f.mig,D)<=21?`<li><b>Nach dem Update:</b> Alle bisherigen Schulbuchstaben gelten weiter als bekannt – nichts beginnt von vorn. ${kbOn()?'Wer mag: ein kurzer, freiwilliger <button class="linkb" data-kb="probe">📋 Wochen-Check</button> zeigt, was schon sitzt.':'Neue Buchstaben tippst du wie gewohnt an; sie werden dann einzeln eingeführt.'}</li>`:''}<li><b>Speichern:</b> ${saved?'✓ gespeichert in diesem Browser':'⚠️ zuletzt NICHT gespeichert – bitte Sicherungsdatei speichern'}</li></ul></div>`};
+const lfAct=(a,d)=>{const f=lfS(),D=lvDay(),g=d.g;
+ if(a=='go'){if(!g||!(st.school||[]).includes(g))return;if(f.done[g]){f.rev=g;f.revd=D}else f.a=g;const K=kbB();if(!(st.les&&st.les.li==-5&&!st.les.fin&&K.lf&&K.lf.g==g))st.les=null;K.lf={g};save();goLesson(-5);return}
+ if(a=='later'){lfPend().forEach(x=>f.later[x]=D);save();render();return}
+ if(a=='skipask'){lfPend().forEach(x=>{if(f.a!=x)f.later[x]=D});const s=cur();if(s&&s.k=='lfask'){s.done=true;X('next',null,{})}else{save();render()}return}
+ if(a=='known'||a=='allknown'){(a=='known'?[g]:lfPend()).forEach(x=>{if(!x)return;f.done[x]='alt';if(f.a==x)f.a=null;const ss=st.schoolSeen=st.schoolSeen||[];ss.includes(x)||ss.push(x)});lfS();save();render();return}};
+stage.addEventListener('click',e=>{const b=e.target.closest('[data-lf]');if(!b||!stage.contains(b))return;e.stopImmediatePropagation();lfAct(b.dataset.lf,b.dataset)},true);
+SV.lfask=()=>lfCard(true)||'<div class="done"><p>Weiter geht’s.</p></div>';INS.lfask=()=>'Eine Frage für Erwachsene.';
+SV.lfinfo=s=>{const G=cap(s.g||''),h=LFH[s.g]||['',''];return `<div class="kbcard"><h2 style="margin-top:0">🔤 Neuer Buchstabe: <span style="font-size:1.4em">${esc(G)} ${esc(s.g||'')}</span></h2><ol class="kbhow"><li>Etwas Bekanntes zum Aufwärmen</li><li>Entdecken und hören</li><li>Gemeinsam sprechen (ohne Computerstimme)</li><li>Den Buchstaben finden</li><li>Schreiben</li><li>Verbinden – erst mit Hilfe, dann allein</li><li>Wörter, wenn die Silben schon sitzen</li><li>Das kann ich schon</li></ol><p class="hint">So klingt ${esc(G)}: ${esc(h[0])} ${esc(h[1])} Zeigt dazu die Lautgebärde aus der Schule. Wird es zu viel: „😴 Für heute genug“ – morgen geht es weiter.</p></div>`};INS.lfinfo=s=>'Heute lernst du einen neuen Buchstaben.';
+SV.lfsay=s=>{const G=cap(s.g),h=LFH[s.g]||['Sprich den Laut deutlich vor.',''];return `<div class="kbcard"><h2 style="margin-top:0">🗣 ${esc(G)} gemeinsam sprechen</h2><p><b>Für dich:</b> ${esc(h[0])}</p><p><b>So klingt es:</b> ${esc(h[1])}</p><p class="hint">Sprich den Laut vor, dein Kind spricht nach – mit der Lautgebärde aus der Schule. Den Buchstabennamen („${esc(G)}“ wie im ABC) brauchen wir zum Lesen nicht.</p>${s.done?'<p>✓ Geschafft</p>':`<button class="btn go" data-x="lfsaid">✓ Wir haben ${esc(G)} zusammen gesprochen</button>`}</div>`};INS.lfsay=s=>'Sprich den Laut zusammen mit deinem Erwachsenen.';
+SV.lffind=s=>`<p class="hint" style="text-align:center">Tippe alle <b style="font-size:1.3em">${esc(cap(s.g))}</b> und <b style="font-size:1.3em">${esc(s.g)}</b>.</p><div class="grid lffind">${s.tiles.map((t,i)=>`<button data-x="lftap" data-i="${i}" class="${t.f?'ok':''}${t.w?' no':''}" ${t.f?'aria-pressed="true"':''} style="font-size:2em">${esc(t.c)}</button>`).join('')}</div>${s.done?'<p style="text-align:center">✓ Alle gefunden!</p>':''}`;INS.lffind=s=>`Finde alle ${cap(s.g)}.`;
+SK.lffind='phon';
 /* ---------- adaptive steps, resolved when reached ---------- */
 const kbAllItems=R=>R.steps.flatMap(s=>s.k=='lvx'?s.a.it.map(x=>x.x||x):[]);
 const kbResolve=R=>{let guard=0;while(R.steps[R.si]&&R.steps[R.si].k=='kbadapt'&&guard++<6){const s=R.steps[R.si],S=kbSet(),kc=R.kc||{},good=(kc.Ci||0)+(kc.Bh||0),bad=(kc.Ca||0)+(kc.Ba||0),rep=[];
   const struggle=bad>=2&&bad>=good,success=(kc.Ci||0)>=2&&bad==0;
-  if(s.x=='after'){const bk=[...R.steps.slice(0,R.si)].reverse().find(z=>z.k=='kbbook');if(bk&&bk.res&&bk.res!='skip'&&bk.it.length){const xs=bk.it.filter(t=>kbItOK(t,S)).map(t=>{const x=kbIt(t),e=kbAllItems(R).find(y=>y.k==x.k);return {...(e||x)}});if(xs.length)rep.push(kbX(lvTask(bk.res=='no'?(xs[0].tp=='w'?'sverb':'verbinden'):'allein',xs,bk.res=='no'?'B':'C'),{L:xs[0].L||kbLvl(xs[0],S),kbx:'book'}))}}
+  if(s.x=='after'){const bk=[...R.steps.slice(0,R.si)].reverse().find(z=>z.k=='kbbook');if(bk&&bk.res&&bk.res!='skip'&&bk.it.length){const xs=bk.it.filter(t=>kbItOK(t,S)).map(t=>{const x=kbIt(t),e=kbAllItems(R).find(y=>y.k==x.k);return {...(e||x)}});if(xs.length)rep.push(kbX(lvTask(bk.res=='no'?(xs[0].tp=='w'?'sverb':'verbinden'):'allein',xs,bk.res=='no'?'B':'C'),{L:xs[0].L||kbLvl(xs[0],S),kbx:'book',bsrc:bk.uid||(bk.uid=Math.random().toString(36).slice(2,9))}))}if(bk)bk.aft=1}
   else if(struggle){R.simple=1;R.steps=R.steps.filter((z,i)=>i<=R.si||!z.opt);const used=kbAllItems(R),e=kbEasy(S,1,[]),f=used.find(x=>{const q=lvB().it[x.k];return q&&q.x>0})||used[0];
    if(s.x!='transfer'&&f)rep.push(kbX(lvTask('langsam',[{...f}],'A'),{L:f.L||1,kbx:'simpler'}));if(e.length)rep.push(kbX(lvTask(e[0].tp=='w'?'sverb':'verbinden',e,'B'),{L:e[0].L||1,kbx:'simpler'}))}
-  else if(s.x=='mid'||s.x=='transfer'){const b=lvB(),used=new Set(kbAllItems(R).map(x=>x.k));let pool=[];
-   if(success||s.x=='transfer'){if(lvBegOn()){const B=lvBegState(S),ks=new Set([...B.known,...(B.focus?[B.focus]:[])].filter(x=>x.tp=='cv').map(x=>x.k));pool=lvPool(7,S).filter(w=>syls(w).every(y=>ks.has(y.toLowerCase()))).map(x=>({...x,L:7}))}
-    else{const L=Math.max(1,lvCur(S));pool=[...lvPool(L,S).map(x=>({...x,L})),...(L<12?lvPool(L+1,S).map(x=>({...x,L:L+1})):[])].filter(x=>{const e=b.it[x.k];return !e||!e.i[1]})}
+  else if(s.x=='mid'||s.x=='transfer'){const b=lvB(),used=new Set(R.steps.filter(z=>z.k=='lvx'&&!/^o/.test(z.a.f||'')).flatMap(z=>z.a.it.map(x=>(x.x||x).k)));let pool=[];
+   if((success||s.x=='transfer')&&R.li==-5){const g=(kbB().lf||{}).g,S2=new Set(S);if(g)S2.add(g);pool=g?lfWords(g,S2).filter(w=>lvWordReady(w,S2)):[];pool=pool.filter(x=>!used.has(x.k))}
+   else if(success||s.x=='transfer'){if(lvBegOn()){const B=lvBegState(S),ks=new Set([...B.known,...(B.focus&&lvSylReady(B.focus.k,S)?[B.focus]:[])].filter(x=>x.tp=='cv').map(x=>x.k));pool=lvPool(7,S).filter(w=>syls(w).every(y=>ks.has(y.toLowerCase()))&&lvWordReady(w,S)).map(x=>({...x,L:7}))}
+    else{const L=Math.max(1,lvCur(S));pool=[...lvPool(L,S).map(x=>({...x,L})),...(L<12?lvPool(L+1,S).map(x=>({...x,L:L+1})):[])].filter(x=>{const e=b.it[x.k];return (!e||!e.i[1])&&lvWordReady(x,S)})}
     pool=pool.filter(x=>!used.has(x.k))}
    if(pool.length&&(success||s.x=='transfer'&&(kc.Ci||0)>=1&&bad<=good)){const x=lvPick(pool,1,'new')[0];R.chal=1;rep.push(kbX(lvTask('allein',[{...x}],'C'),{L:x.L,kbx:'transfer'}));
     if(s.x=='transfer'&&!lvBegOn()){const sp=kbSentPool(S);if(sp.length)rep.push({k:'kbsent',list:lvPick(sp.map(t=>lvItem(t,'s')),1).map(x=>x.t),i:0,rr:0,done:false,kbx:'transfer'})}}
    else if(s.x=='mid'){const u=kbAllItems(R).filter(x=>x.tp!='s'),z=lvPick(u.filter((x,i,A)=>A.findIndex(y=>y.k==x.k)==i),2,'hard');if(z.length)rep.push(kbX(lvTask('allein',z.map(x=>({...x})),'C'),{L:z[0].L||1,kbx:'repeat'}))}}
+  {const cnt={};lvCap(R.steps.filter(z=>z.k=='lvx').map(z=>z.a),99,cnt);const ok=kbCapSteps(rep,cnt);rep.length=0;rep.push(...ok);
+   if(struggle&&s.x!='after'&&!rep.length){const c2={};lvCap(R.steps.filter(z=>z.k=='lvx').map(z=>z.a),99,c2);const cand=[...kbAllItems(R),...(lvBegOn()?lvBegSeq(S):kbEasy(S,3,[]))].filter((x,i,A)=>x&&x.tp!='s'&&A.findIndex(y=>y.k==x.k)==i&&(c2[x.k]||0)<3&&kbItOK(x.t,S));if(cand.length){const f=cand[0];rep.push(kbX(lvTask('langsam',[{...f}],'A'),{L:f.L||1,kbx:'simpler'}))}}}
   lvFix(rep.filter(z=>z.k=='lvx').map(z=>z.a),S);R.steps.splice(R.si,1,...rep)}
  if(!R.steps[R.si])R.si=R.steps.length-1};
 /* ---------- sentences, sight words, copying, pilots ---------- */
@@ -2163,7 +2329,10 @@ const kbAct=(act,d,btn)=>{if(act.startsWith("ah"))return ahAction(act,d);const K
  if(act=='obx'){const a=lvCtx();if(a){a.ob=null;save();render()}return}
  if(!s)return;
  if(act=='askyes'||act=='askno'){const g=s.g,bp=s.bp;if(act=='askyes'){const sc=st.school=st.school||[];if(!sc.includes(g))sc.push(g);UNS=null;resetFree()}K.cur={bp,na:1};st.les=newRun(-2);render();scrollTo({top:0});enterSpeak();return}
- if(act=='book'){s.res=d.v;s.done=true;const p=K.pages[s.bp]=K.pages[s.bp]||{r:[]};p.r.push([D,d.v,s.sid]);if(p.r.length>30)p.r.splice(0,p.r.length-30);if(s.g){(K.gseen=K.gseen||[]).includes(s.g)||K.gseen.push(s.g)}if(R&&R.li==-2&&!s.g){}save();render();return}
+ if(act=='book'){const prev=s.res;if(prev===d.v){render();return}s.res=d.v;s.done=true;s.uid=s.uid||Math.random().toString(36).slice(2,9);const p=K.pages[s.bp]=K.pages[s.bp]||{r:[]};const j=p.r.findIndex(r=>r[3]===s.uid);if(j>=0)p.r[j]=[D,d.v,s.sid,s.uid];else p.r.push([D,d.v,s.sid,s.uid]);if(p.r.length>30)p.r.splice(0,p.r.length-30);
+  if(s.g){const gs=K.gseen=K.gseen||[];if(d.v!='skip'){if(!gs.includes(s.g)){gs.push(s.g);s.gAdd=1}}else if(s.gAdd){const k=gs.indexOf(s.g);if(k>=0)gs.splice(k,1);s.gAdd=0}}
+  if(R&&prev!=null){const bi=R.steps.indexOf(s);if(bi>=0){R.steps=R.steps.filter((z,i)=>!(i>bi&&z.k=='lvx'&&z.a&&z.a.bsrc===s.uid&&!z.a.fin&&!(z.a.i>0)));if(s.aft&&!(R.steps[bi+1]&&R.steps[bi+1].k=='kbadapt'&&R.steps[bi+1].x=='after'))R.steps.splice(bi+1,0,{k:'kbadapt',x:'after',done:false,opt:s.opt})}}
+  save();render();return}
  if(act=='sent'){if(s.i>=s.list.length)return;if(d.v=='r'){s.rr=1;save();render();return}tally(d.v=='i');const k=K.srd=K.srd||{};k[plain(s.list[s.i])]=(k[plain(s.list[s.i])]||0)+1;s.i++;s.rr=0;if(s.i>=s.list.length)s.done=true;save();render();return}
  if(act=='sw'){const w=s.list[s.i],r=K.swr[w]=K.swr[w]||{ok:0,n:0,dy:[]};r.n++;if(d.v=='1'){r.ok++;if(!r.dy.includes(D))r.dy.push(D)}s.i++;if(s.i>=s.list.length)s.done=true;save();render();return}
  if(act=='copy'){if(s.ph<3){s.ph++;save();render();enterSpeak()}return}
@@ -2174,14 +2343,20 @@ const kbAct=(act,d,btn)=>{if(act.startsWith("ah"))return ahAction(act,d);const K
 stage.addEventListener('click',e=>{const b=e.target.closest('[data-kb]');if(!b||!stage.contains(b))return;e.stopImmediatePropagation();kbAct(b.dataset.kb,b.dataset,b)},true);
 stage.addEventListener('keydown',e=>{if(e.target?.id==='ahNum'&&e.key==='Enter'){e.preventDefault();ahAction('ahSet',{});return}if(e.target&&e.target.id=='kbp'&&e.key=='Enter'){e.preventDefault();kbAct('setp',{})}});
 /* ---------- finish ---------- */
-const kbFinish=R=>{const kc=R.kc||{},b=lvB(),K=kbB(),acc=R.tot?R.ok/R.tot:1;R.stars=R.stop?1:acc>=.9?3:acc>=.7?2:1;R.pass=true;R.fin=true;st.stars+=R.stars;
- const done=R.steps.slice(0,R.si).filter(z=>z.done).length;K.hist.push({d:R.d||lvDay(),li:R.li,bp:R.bp||0,n:done,of:R.steps.length-1,ci:kc.Ci||0,ch:(kc.Ch||0)+(kc.Bh||0),ca:(kc.Ca||0)+(kc.Ba||0),stop:R.stop?1:0,simple:R.simple?1:0,chal:R.chal?1:0});if(K.hist.length>200)K.hist.splice(0,K.hist.length-200);
- if(R.li!=-4&&(kc.Ci||kc.Ch||kc.Bh||kc.Ca||kc.Ba)){b.ses.push({d:R.d||lvDay(),min:Math.max(1,Math.round((Date.now()-(R.t0||Date.now()))/60000)),n:done,of:R.steps.length-1,ci:kc.Ci||0,ch:(kc.Ch||0)+(kc.Bh||0),ca:(kc.Ca||0)+(kc.Ba||0),stop:R.stop?1:0,k:'kb',beg:lvBegOn()?1:0});if(b.ses.length>200)b.ses.splice(0,b.ses.length-200);
+const kbMeaning=R=>{const kc=R.kc||{},pr=R.steps.find(z=>z.k=='kbprobe');return Object.values(kc).reduce((p,q)=>p+q,0)+(R.tot||0)+(pr?pr.res.length:0)+R.steps.filter(z=>(z.k=='kbbook'&&z.res&&z.res!='skip')||(z.k=='ahmini'&&z.rated)).length};
+const kbFinish=R=>{if(R.fin)return;const kc=R.kc||{},b=lvB(),K=kbB(),n=kbMeaning(R),pr=R.steps.find(z=>z.k=='kbprobe');let acc=R.tot?R.ok/R.tot:null;
+ if(R.li==-4&&pr){const r=pr.res;acc=r.length?r.filter(x=>x[2]=='i'||x[2]=='s').length/r.length:null}
+ else if(acc==null){const g=(kc.Ci||0)+(kc.Bh||0),t=g+(kc.Ch||0)+(kc.Ca||0)+(kc.Ba||0);acc=t?((kc.Ci||0)+(kc.Bh||0)*.8)/t:null}
+ if(R.li==-5){const g=(K.lf||{}).g,tr=R.steps.find(z=>z.k=='trace'),fd=R.steps.find(z=>z.k=='lffind');if(g&&tr&&tr.done&&(!fd||fd.done))lfIntro(g)}lfCheck();
+ R.empty=!n;R.stars=!n?0:R.stop?1:acc==null?1:acc>=.9?3:acc>=.7?2:1;R.pass=true;R.fin=true;st.stars+=R.stars;
+ const done=R.steps.slice(0,R.si).filter(z=>z.done).length;if(!n){save();return}
+ if(R.steps[0]&&R.steps[0].k=='kbinfo'&&R.steps[0].plan){const D=R.d||lvDay(),t=K.tn&&K.tn.d==D&&Array.isArray(K.tn.bp)?K.tn:{d:D,n:0,bp:[]};t.n++;R.steps.forEach(z=>{if(z.k=='kbbook'&&z.res&&z.bp&&!t.bp.includes(z.bp))t.bp.push(z.bp)});K.tn=t}K.hist.push({d:R.d||lvDay(),li:R.li,bp:R.bp||0,n:done,of:R.steps.length-1,ci:kc.Ci||0,ch:(kc.Ch||0)+(kc.Bh||0),ca:(kc.Ca||0)+(kc.Ba||0),stop:R.stop?1:0,simple:R.simple?1:0,chal:R.chal?1:0});if(K.hist.length>200)K.hist.splice(0,K.hist.length-200);
+ if(R.li!=-4&&(kc.Ci||kc.Ch||kc.Bh||kc.Ca||kc.Ba)){b.ses.push({d:R.d||lvDay(),min:lvMin({am:R.am,c:kc}),n:done,of:R.steps.length-1,ci:kc.Ci||0,ch:(kc.Ch||0)+(kc.Bh||0),ca:(kc.Ca||0)+(kc.Ba||0),stop:R.stop?1:0,k:'kb',beg:lvBegOn()?1:0});if(b.ses.length>200)b.ses.splice(0,b.ses.length-200);
   const S=kbSet();R.up=lvBegOn()?lvBegFinish(S):lvLevelUp(S)}
  save()};
 const kbEndV=()=>{const R=st.les,kc=R.kc||{},its=kbAllItems(R),b=lvB(),alone=[...new Set(its.filter(x=>{const e=b.it[x.k];return e&&e.h.some(h=>h[0]==R.d&&h[1]=='Ci')}).map(x=>x.t))];
  return `<div class="done"><div class="bigstars">${R.stop?'😴':'⭐'.repeat(R.stars||1)}</div><h2>${R.stop?'Gut gemacht! Das üben wir morgen weiter.':R.li==-4?'Danke – Wochen-Check fertig!':'Geschafft für heute!'}</h2>${alone.length?`<p style="font-size:22px">Heute allein gelesen: <b>${alone.slice(0,8).map(esc).join(', ')}</b></p>`:''}${R.up?`<p><b>${lvBegOn()?'':'Neuer Schritt beim Laute verbinden!'}</b></p>`:''}<p class="hint">👪 ${esc(kbNextText())}</p></div>`};
-const kbNextText=()=>{const S=kbSet();if(lvBegOn()){const B=lvBegState(S);return B.focus?`Morgen geht es weiter mit ${kbQ(B.focus.t)}. Neu kommt erst etwas dazu, wenn er es an zwei Tagen allein gelesen hat.`:'Morgen: weiter mit Wörtern.'}return 'Morgen: kurz wiederholen, dann ein kleiner Schritt weiter.'};
+const kbNextText=()=>{const S=kbSet();if(lvBegOn()){const B=lvBegState(S);return B.focus?`Morgen geht es weiter mit ${kbQ(B.focus.t)}. Der nächste Schritt kommt, sobald er es zweimal (bei getrennten Gelegenheiten) allein gelesen hat. An einem späteren Tag kommt es zur Wiederholung zurück.`:'Morgen: weiter mit Wörtern.'}return 'Morgen: kurz wiederholen, dann ein kleiner Schritt weiter.'};
 /* ---------- start page ---------- */
 const kbHome=()=>{const K=kbB(),D=lvDay(),R=st.les,run=R&&R.kb&&!R.fin&&R.d==D&&R.li==-3,today=K.today&&K.today.d==D?K.today.p:null,pg=today?kbPg(today):null,S=kbSet(),doneT=K.hist.some(h=>h.d==D&&h.li==-3&&!h.stop);
  const lastP=K.probes.length?K.probes[K.probes.length-1].d:null,probeDue=K.hist.filter(h=>h.li==-3).length>=3&&(!lastP||kbDays(lastP,D)>=7);
@@ -2220,7 +2395,7 @@ const lvTrack=(x,a)=>{const svg=kbSlideSVG(x,a),f=kbOn()&&kbB().style!='alt'?kbF
 const lvDraw=p=>{lvDraw0(p);kbSlideDraw(p)};
 {const _s=views.start,_e=views.eltern,_b=views.buchstaben,_l=SV.laut,_f=SV.fertig;
  views.start=function(){const h=_s.call(views);if(!kbOn())return kbOffer()+h;return kbHome()+h.replace(lvHome(),'').replace(/class="nextbtn"/g,'class="btn go"').replace('>Heute üben</p><h2','>Zusätzlich üben (frei wählbar)</p><h2')};
- views.eltern=function(){const h=_e.call(views),k=kbOn()?kbParent():`<p><button class="btn" data-kb="on">📘 Karibu-Profil einschalten</button> <span class="hint">passt Übungen und Buch-Hinweise an das Schulbuch Karibu (Bayern) an</span></p>`;return h.includes('<h2>Eltern-Übersicht</h2>')?h.replace('<h2>Eltern-Übersicht</h2>','<h2>Eltern-Übersicht</h2>'+k):k+h};
+ views.eltern=function(){const h=_e.call(views),k=kbOn()?kbParent():`<p><button class="btn" data-kb="on">📘 Karibu-Profil einschalten</button> <span class="hint">passt Übungen und Buch-Hinweise an das Schulbuch Karibu (Bayern) an</span></p>`;const H0='<h2>Eltern-Übersicht</h2>'+lfParent();return h.includes(H0)?h.replace(H0,H0+k):h.includes('<h2>Eltern-Übersicht</h2>')?h.replace('<h2>Eltern-Übersicht</h2>','<h2>Eltern-Übersicht</h2>'+k):k+h};
  const kbLine=g=>{g=g.toLowerCase();const S=kbSet();if(!kbOn()||!KBANK[g]||!S.has(g))return '';return `<p class="hint kbanch" style="text-align:center">📘 ${kbAnchor(g,S)}${KBLP[g]?` · ✋ Lautgebärde: Seite ${KBLP[g]}, oben rechts`:''}</p>`};
  views.buchstaben=function(){return _b.call(views)+kbLine(L[st.li][0])};
  SV.laut=s=>_l(s)+kbLine(s.g);
@@ -2236,6 +2411,8 @@ $('kidname').addEventListener('input',e=>{st.name=e.target.value.slice(0,40);sav
 $('unlock').addEventListener('click',()=>{st.unlock=!st.unlock;$('unlock').textContent=st.unlock?'Lektionen wieder sperren':'Alle Lektionen freischalten';save();render()});
 window.__lesen={TR:()=>TR,st:()=>st,LS,build,newRun,render,cur,setLes:r=>{st.les=r;st.tab='lektion';render()},BANK,GEN,pats,spellOK,patsAt,learned,okW,dfb,migrate,repairLes,nextIdx,locked,covered,snap,gate,srsBad,srsGood,revStep,X2,WB,spl,ASWOK,EX:()=>({S,SENTS,YNP,RH,KL2,SF,SL,YN,MT,NM,VI,OB,VT,miniStory,SX,MYW,MYS,slist,ik,newQ,req,plain,IRR,CS,VS,CONS,VOW})};
 window.__lesen.LV={lvU,lvCls,lvPool,lvCur,lvSet,lvB,lvM,lvMo,lvSessionPlan,lvRec,lvAct,lvCtx,lvTTSok,lvAdvice,lvAudio,lvCanHear,lvBlendSrc,lvStopAudio,lvPh,lvCue,lvTip,lvBegSeq,lvBegState,lvBegPlan,lvBegOn,lvPicWords,lvSynPlay,lvSynOK,lvStatus,lvOverview,lvValid,lvStart,LVM,LVSY,LVCORE,LVNAMES,lvMicStop,lvMicStart,lvSK,lvEv,lvAllDone,lvTop,lvMx,lvNewItems,lvNewPlan,lvPickable,lvPlayRec,lvRelease,lvDemo,lvPut,setVO:v=>{LVVO=v},setSim:v=>{LVSIM=v},lvLevelUp,lvStairs,lvWords,lvChoose,lvSchoolStep,lvFehlerPlan,LVROBO,LVSENT,LVL,LVF,LVA,ASW,setDay:d=>{LVDAY=d}};
+window.__lesen.IMP={impDeep,lvItBad,fault:x=>{IMPFAULT=x},msg:()=>IMPMSG,focusItems:(g)=>lvFocC(g,lvSet()).map(x=>x.t)};
+window.__lesen.LF={lfS,lfAct,lfPend,lfRec,lfFocus,lfCheck,lfMixPlan,lfSyl,lfWords,lfIntro,lvCap,lvSolid,lvWordReady,lvBegF,impLoad,kbBuildLetter,lvPickFam,allowed,missing,X:(x,d)=>X(x,null,d||{}),lvNothing,LFH};
 window.__lesen.KB={kbPg,kbSpots,kbReadable,kbFit,kbBookStep,kbRec,kbBuildPage,kbBuildToday,kbBuildProbe,kbResolve,kbSentPool,kbHow,kbAct,kbObs,kbInterv,kbPattern,kbB,kbOn,kbSet,KBP,KBA,KBANK,KBSW,KBSENT,KBX,kbIt,kbItOK,kbOKW,kbLvl,kbFinish,kbNuc,kbCopyWord,kbPilotWords,kbSlideSVG,kbFade,kbHome,kbParent,kbSpotFor,KBLP};
 window.claude?.hot?.snapshot(()=>st);
 window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
