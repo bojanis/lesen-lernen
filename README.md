@@ -12,5 +12,6 @@ A German reading and writing app for children in their first school year (Klasse
 - **✏️ Karibu Arbeitsheft A, optional:** at most one short check a day inside „Heute üben“ (first syllable, sound in the syllable, pilots, writing from hearing). The adult says the word, and the result is kept separate from reading. It can be switched on and off in the Karibu card.
 - **New letters:** each newly ticked school letter gets a short introduction and then stays the focus, mixed with familiar syllables, until he reads its syllables alone on separate days. Backups are fully checked before loading; a damaged file is refused and nothing changes.
 - With school letters ticked, every exercise uses only words made of those letters, and each run picks examples he has seen least.
+- **Words that fit:** every word has a decoding level (1 open syllables, 2 one closed syllable, 3 double letters, 4 clusters/silent h). A word is offered for reading alone only when he has read its syllables alone; otherwise the app shows a guided example. Fibel names and words without a clear picture are for reading only.
 - Read-aloud uses the device's German voice. On iPhone/iPad: Settings › Accessibility › Spoken Content › Voices › German.
 - Tip: add it to the home screen (Share › Add to Home Screen) so it opens like an app.
